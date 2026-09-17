@@ -154,6 +154,7 @@ export interface ScorableContent {
     isFavorite: boolean;
     createdAt: Date;
     type?: string;
+    transcriptText?: string;
 }
 
 export const scoreBrainContent = (
@@ -189,6 +190,7 @@ export const scoreBrainContent = (
         summary: (doc.summary || "").toLowerCase(),
         link: (doc.link || "").toLowerCase(),
         tags: (doc.tags || []).join(" ").toLowerCase(),
+        transcriptText: (doc.transcriptText || "").toLowerCase(),
     };
 
     let raw = 0;
@@ -206,6 +208,9 @@ export const scoreBrainContent = (
 
         if (wordMatch(field.description, token)) best += 1.5;
         else if (field.description.includes(token)) best += 1;
+
+        if (wordMatch(field.transcriptText, token)) best += 1.5;
+        else if (field.transcriptText.includes(token)) best += 1;
 
         if (field.link.includes(token)) best += 0.5;
 
@@ -240,7 +245,7 @@ export const scoreBrainContent = (
 };
 
 const snippetOf = (doc: IContent): string => {
-    const source = doc.summary || doc.description || "";
+    const source = doc.summary || doc.description || doc.transcriptText || "";
     const text = source.replace(/\s+/g, " ").trim();
     return text.length > MAX_SNIPPET ? `${text.slice(0, MAX_SNIPPET)}…` : text;
 };
@@ -295,6 +300,7 @@ export const retrieveBrain = async (
             { summary: rx },
             { tags: rx },
             { link: rx },
+            { transcriptText: rx },
         ];
     }
 
@@ -314,6 +320,7 @@ export const retrieveBrain = async (
                 { summary: rx },
                 { tags: rx },
                 { link: rx },
+                { transcriptText: rx },
             ];
         }
         docs = await Content.find(fallbackFilter).sort({ createdAt: -1 }).limit(QUERY_LIMIT);

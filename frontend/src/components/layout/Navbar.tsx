@@ -1,5 +1,5 @@
 import React from "react";
-import { Brain, Plus, Share2, LogOut, Check, Copy, Menu, Settings, UserRound, Sun, Moon } from "lucide-react";
+import { Brain, Plus, Share2, LogOut, Check, Copy, Menu, Settings, UserRound, Sun, Moon, Network } from "lucide-react";
 import type { ShareInfo } from "../../types";
 import { useThemeStore } from "../../store/themeStore";
 
@@ -16,6 +16,7 @@ interface NavbarProps {
   onLogout: () => void;
   onSettings?: () => void;
   onProfile?: () => void;
+  onGraph?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -31,6 +32,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onLogout,
   onSettings,
   onProfile,
+  onGraph,
 }) => {
   const { theme, toggle } = useThemeStore();
 
@@ -108,6 +110,17 @@ export const Navbar: React.FC<NavbarProps> = ({
         >
           {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
         </button>
+
+        {onGraph && (
+          <button
+            onClick={onGraph}
+            className="p-2 rounded-xl bg-surface border border-border text-text-muted hover:bg-surface-hover hover:text-text transition-all"
+            aria-label="Graph view"
+            title="Graph view"
+          >
+            <Network size={16} />
+          </button>
+        )}
 
         {onSettings && (
           <button

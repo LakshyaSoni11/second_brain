@@ -2,6 +2,9 @@
 *.md
 !README.md
 
+# Tests are kept locally; never committed
+backend/src/__tests__/
+
 # OS
 .DS_Store
 Thumbs.db

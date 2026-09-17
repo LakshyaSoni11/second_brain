@@ -6,6 +6,7 @@ import {
     deleteContent,
     toggleFavorite,
     getStats,
+    getGraph,
 } from "../controllers/contentController";
 import { bulkDelete, bulkFavorite, bulkTag } from "../controllers/contentBulkController";
 import { exportContent, importContent } from "../controllers/exportController";
@@ -16,6 +17,7 @@ const router = Router();
 router.use(authenticate);
 
 // NOTE: bulk & stats routes must be registered before /:id-style routes
+router.get("/graph", getGraph);
 router.get("/stats", getStats);
 router.post("/bulk/delete", bulkDelete);
 router.post("/bulk/favorite", bulkFavorite);

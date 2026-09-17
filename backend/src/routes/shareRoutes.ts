@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { toggleShare, getShareStatus, getSharedBrain } from "../controllers/shareController";
 import { authenticate } from "../middlewares/authMiddleware";
+import { askSharedBrain, copySharedBrain } from "../controllers/SharedChatController";
 
 const router = Router();
 
@@ -12,5 +13,13 @@ router.get("/share/status", authenticate, getShareStatus);
 
 // Public endpoint to view a shared brain by hash
 router.get("/:hash", getSharedBrain);
+
+//route to chat with shared brain
+router.post("/:hash/chat", askSharedBrain);
+
+//copy others brain
+router.post("/:hash/copy", authenticate, copySharedBrain);
+
+
 
 export default router;

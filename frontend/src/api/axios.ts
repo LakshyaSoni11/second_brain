@@ -1,3 +1,4 @@
+import type { GraphData } from "../types";
 import axios from "axios";
 
 const BASE_URL = import.meta.env.VITE_API_URL as string;
@@ -77,6 +78,7 @@ export const contentAPI = {
     return api.get("/content", { params });
   },
   getStats: () => api.get("/content/stats"),
+  getGraph: (limit?: number) => api.get<GraphData>("/content/graph", { params: limit ? { limit } : {} }),
   add: (data: ContentPayload) => api.post("/content", data),
   update: (id: string, data: Partial<ContentPayload>) => api.put(`/content/${id}`, data),
   toggleFavorite: (id: string, isFavorite?: boolean) =>
@@ -128,12 +130,20 @@ export const userAPI = {
   deleteAccount: () => api.delete("/user/account"),
 };
 
+export const onboardingAPI = {
+  loadSample: () => api.post<{ message: string; added: number }>("/onboarding/sample"),
+};
+
 export const shareAPI = {
   toggle: (data?: { slug?: string; password?: string; expiresInDays?: number; isShared?: boolean }) =>
     api.post("/brain/share", data ?? {}),
   getStatus: () => api.get("/brain/share/status"),
   getSharedBrain: (hash: string, password?: string) =>
     api.get(`/brain/${hash}`, password ? { headers: { "x-share-password": password } } : {}),
+  copyBrain: (hash: string, ids?: string[]) =>
+    api.post<{ message: string; added: number; skipped: number }>(`/brain/${hash}/copy`, ids?.length ? { ids } : {}),
+  copySharedBrain: (hash: string, ids?: string[]) =>
+    api.post<{ message: string; added: number; skipped: number }>(`/brain/${hash}/copy`, ids?.length ? { ids } : {}),
 };
 
 export default api;

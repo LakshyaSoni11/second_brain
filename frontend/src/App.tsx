@@ -10,6 +10,7 @@ import { OAuthCallbackPage } from "./pages/OAuthCallbackPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { SharedBrainPage } from "./pages/SharedBrainPage";
+import { GraphPage } from "./pages/GraphPage";
 import { useAuthStore } from "./store/authStore";
 import { CapturePage } from "./pages/CapturePage";
 
@@ -42,6 +43,14 @@ function App() {
           element={
             <ProtectedRoute>
               <SettingsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/graph"
+          element={
+            <ProtectedRoute>
+              <GraphPage />
             </ProtectedRoute>
           }
         />

@@ -5,6 +5,7 @@ import { AuthRequest } from "../middlewares/authMiddleware";
 import Content, { hashLink } from "../models/Content";
 import { fetchPageMetadata } from "../services/metadataService";
 import { Types } from "mongoose";
+import { getYoutubeTranscript } from "../services/transcriptService";
 
 
 const baseFields = {
@@ -118,6 +119,106 @@ export const getStats = async (req: AuthRequest, res: Response): Promise<void> =
     }
 };
 
+// GET /api/content/graph — build the force-directed graph for the interactive view.
+// Nodes = content items. Edges = two items sharing at least one tag.
+export const getGraph = async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const userId = requireUserId(req);
+        const limit = Math.min(800, Math.max(50, parseInt(req.query.limit as string, 10) || 500));
+
+        const items = await Content.find({ userId })
+            .select("_id title type tags isFavorite createdAt link")
+            .sort({ createdAt: -1 })
+            .lean();
+
+        // tag -> content ids (built from ALL items so degree reflects the whole brain)
+        const tagIndex = new Map<string, string[]>();
+        for (const item of items) {
+            for (const tag of item.tags ?? []) {
+                if (!tag) continue;
+                const arr = tagIndex.get(tag);
+                if (arr) arr.push(String(item._id));
+                else tagIndex.set(tag, [String(item._id)]);
+            }
+        }
+
+        // Pick the most interesting nodes when the brain is large: favorites first,
+        // then highly-tagged (well connected) items, then most recent.
+        const ranked = items
+            .map((item) => {
+                const id = String(item._id);
+                return {
+                    id,
+                    fav: item.isFavorite ? 1 : 0,
+                    tagCount: (item.tags ?? []).length,
+                    createdAt: item.createdAt.getTime(),
+                };
+            })
+            .sort(
+                (a, b) =>
+                    b.fav - a.fav || b.tagCount - a.tagCount || b.createdAt - a.createdAt
+            );
+
+        const selected = new Set<string>();
+        for (const r of ranked) {
+            if (selected.size >= limit) break;
+            selected.add(r.id);
+        }
+
+        const nodes = items
+            .filter((item) => selected.has(String(item._id)))
+            .map((item) => ({
+                id: String(item._id),
+                title: item.title,
+                type: item.type,
+                favorite: item.isFavorite,
+                tags: item.tags ?? [],
+                link: item.link ?? undefined,
+            }));
+
+        // Edge generation: every pair of selected items sharing a tag.
+        // Skip tags with tons of members to keep pair count / sim bounded.
+        const linkMap = new Map<string, { source: string; target: string; weight: number; tags: string[] }>();
+        const MAX_TAG_MEMBERS = 200;
+        const MAX_LINKS = 25_000;
+
+        for (const item of nodes) {
+            for (const tag of item.tags ?? []) {
+                const members = tagIndex.get(tag) ?? [];
+                if (members.length > MAX_TAG_MEMBERS || members.length < 2) continue;
+                for (const other of members) {
+                    if (linkMap.size >= MAX_LINKS) break;
+                    if (other === item.id || !selected.has(other)) continue;
+                    const key = item.id < other ? `${item.id}|${other}` : `${other}|${item.id}`;
+                    const existing = linkMap.get(key);
+                    if (existing) {
+                        existing.weight += 1;
+                        if (!existing.tags.includes(tag)) existing.tags.push(tag);
+                    } else {
+                        linkMap.set(key, { source: item.id, target: other, weight: 1, tags: [tag] });
+                    }
+                }
+            }
+        }
+
+        const links = Array.from(linkMap.values()).map((l) => ({
+            source: l.source,
+            target: l.target,
+            weight: l.weight,
+            tags: l.tags.slice(0, 5),
+        }));
+
+        res.json({
+            nodes,
+            links,
+            totalItems: items.length,
+            truncated: items.length > selected.size,
+        });
+    } catch (error) {
+        res.status(500).json({ message: "Failed to build graph" });
+    }
+};
+
 // POST /api/content - Add new content (with duplicate detection)
 export const addContent = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
@@ -159,6 +260,20 @@ export const addContent = async (req: AuthRequest, res: Response): Promise<void>
                     if (Object.keys(patch).length) {
                         await Content.updateOne({ _id: content._id }, { $set: patch });
                     }
+                } catch {
+                    /* non-fatal */
+                }
+            });
+        }
+
+        if (link && (data.type === "video" || data.type === "link")) {
+            getYoutubeTranscript(link).then(async (t) => {
+                if (!t) return;
+                try {
+                    await Content.updateOne(
+                        { _id: content._id },
+                        { $set: { transcriptText: t.text, transcriptFetched: true } }
+                    );
                 } catch {
                     /* non-fatal */
                 }

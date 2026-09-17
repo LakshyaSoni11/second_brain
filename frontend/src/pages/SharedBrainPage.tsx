@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
-import { Brain, Globe, Lock, Eye, EyeOff, Loader2 } from "lucide-react";
+import { useParams, useNavigate } from "react-router-dom";
+import { Brain, Globe, Lock, Eye, EyeOff, Loader2, Copy, Check } from "lucide-react";
 import { CardGrid } from "../components/cards/CardGrid";
 import { shareAPI } from "../api/axios";
 import type { Content } from "../types";
 import { useThemeStore } from "../store/themeStore";
+import { useAuthStore } from "../store/authStore";
+import { SharedBrainChat } from "../components/agents/SharedBrainChat";
 
 export interface SharedBrainData {
   username: string;
@@ -13,13 +15,43 @@ export interface SharedBrainData {
 
 export const SharedBrainPage: React.FC = () => {
   const { hash } = useParams<{ hash: string }>();
+  const navigate = useNavigate();
+  const { isAuthenticated } = useAuthStore();
   const [data, setData] = useState<SharedBrainData | null>(null);
   const [error, setError] = useState("");
   const [needsPassword, setNeedsPassword] = useState(false);
   const [password, setPassword] = useState("");
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [copying, setCopying] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const { theme, toggle } = useThemeStore();
+
+  const handleCopy = async () => {
+    if (!isAuthenticated) {
+      navigate("/signin");
+      return;
+    }
+    if (!hash || copying) return;
+    setCopying(true);
+    setCopyStatus(null);
+    try {
+      const res = await shareAPI.copyBrain(hash);
+      const { added, skipped } = res.data;
+      setCopyStatus({
+        type: "success",
+        message: `Copied ${added} item${added === 1 ? "" : "s"}${skipped > 0 ? ` (${skipped} duplicate${skipped === 1 ? "" : "s"} skipped)` : ""}`,
+      });
+      setTimeout(() => setCopyStatus(null), 5000);
+    } catch (e: unknown) {
+      const err = e as { response?: { data?: { message?: string } } };
+      const msg = err.response?.data?.message || "Failed to copy brain content";
+      setCopyStatus({ type: "error", message: msg });
+      setTimeout(() => setCopyStatus(null), 5000);
+    } finally {
+      setCopying(false);
+    }
+  };
 
   const load = useCallback(
     async (pw?: string) => {
@@ -148,6 +180,21 @@ export const SharedBrainPage: React.FC = () => {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <button
+              onClick={handleCopy}
+              disabled={copying}
+              className="btn-primary text-xs py-1.5 px-3 flex items-center gap-1.5 cursor-pointer shadow-sm"
+              title="Copy to my brain"
+            >
+              {copying ? (
+                <Loader2 size={13} className="animate-spin" />
+              ) : copyStatus?.type === "success" ? (
+                <Check size={13} />
+              ) : (
+                <Copy size={13} />
+              )}
+              <span>{copying ? "Copying..." : copyStatus?.type === "success" ? "Copied!" : "Copy to my brain"}</span>
+            </button>
             <button onClick={toggle} className="p-1.5 rounded-lg bg-surface border border-border text-text-faint hover:text-text transition-all" aria-label="Toggle theme">
               {theme === "dark" ? "☀" : "☾"}
             </button>
@@ -159,6 +206,21 @@ export const SharedBrainPage: React.FC = () => {
       </header>
 
       <main className="max-w-[1600px] mx-auto p-4 sm:p-6">
+        {copyStatus && (
+          <div
+            className={`mb-4 p-3 rounded-xl text-xs flex items-center justify-between transition-all ${
+              copyStatus.type === "success"
+                ? "bg-emerald-500/10 border border-emerald-500/30 text-emerald-500"
+                : "bg-red-500/10 border border-red-500/30 text-red-500"
+            }`}
+          >
+            <span>{copyStatus.message}</span>
+            <button onClick={() => setCopyStatus(null)} className="ml-2 hover:opacity-75 font-semibold">✕</button>
+          </div>
+        )}
+
+        {hash && <SharedBrainChat hash={hash} />}
+
         {data.content.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-64 text-center">
             <div className="text-5xl mb-4">🧠</div>

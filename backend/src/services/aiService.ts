@@ -87,6 +87,16 @@ export const summarizeContent = async (content: IContent): Promise<string> => {
     let bodyText = "";
     let pageTitle = "";
 
+    // Videos: prefer the stored transcript (spoken content) over scraping the page.
+    if (content.transcriptText) {
+        const llmFromTranscript = await callOpenAI(
+            `Summarize the following video transcript in 2-3 concise sentences that capture the key points. ` +
+                `Keep it plain text, no markdown, under 120 words.\n\nTitle: ${content.title}\n\nTranscript:\n${content.transcriptText.slice(0, 14000)}`
+        );
+        if (llmFromTranscript) return llmFromTranscript;
+        return extractiveSummary(content.transcriptText);
+    }
+
     if (content.link) {
         ({ bodyText, pageTitle } = await fetchPageText(content.link));
     }

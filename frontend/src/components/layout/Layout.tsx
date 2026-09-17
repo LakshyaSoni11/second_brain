@@ -11,6 +11,7 @@ interface LayoutProps {
   onManageTags?: () => void;
   onSettings?: () => void;
   onProfile?: () => void;
+  onGraph?: () => void;
   username?: string;
   avatar?: string | null;
   shareData: ShareInfo;
@@ -29,6 +30,7 @@ export const Layout: React.FC<LayoutProps> = ({
   onManageTags,
   onSettings,
   onProfile,
+  onGraph,
   username,
   avatar,
   shareData,
@@ -45,7 +47,7 @@ export const Layout: React.FC<LayoutProps> = ({
   return (
     <div className="flex min-h-screen bg-bg">
       <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen border-r border-border bg-surface">
-        <Sidebar activeType={activeType} onTypeChange={onTypeChange} onManageTags={onManageTags} onSettings={onSettings} />
+        <Sidebar activeType={activeType} onTypeChange={onTypeChange} onManageTags={onManageTags} onSettings={onSettings} onGraph={onGraph} />
       </aside>
 
       {sidebarOpen && (
@@ -60,6 +62,7 @@ export const Layout: React.FC<LayoutProps> = ({
               onTypeChange={onTypeChange}
               onManageTags={onManageTags}
               onSettings={onSettings}
+              onGraph={onGraph}
               onClose={() => setSidebarOpen(false)}
             />
           </div>
@@ -80,6 +83,7 @@ export const Layout: React.FC<LayoutProps> = ({
           onLogout={onLogout}
           onSettings={onSettings}
           onProfile={onProfile}
+          onGraph={onGraph}
         />
         <main className="flex-1 w-full max-w-[1600px] mx-auto p-4 sm:p-6 lg:p-8">
           {children}

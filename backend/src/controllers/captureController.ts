@@ -2,8 +2,7 @@ import z from "zod";
 import { AuthRequest } from "../middlewares/authMiddleware";
 import { Response } from "express";
 import { AppError } from "../middlewares/errorHandler";
-import { createContent } from "../services/contentservice";
-import { title } from "node:process";
+import { createContent } from "../services/contentService";
 
 
 const webShareSchema = z.object({

@@ -15,6 +15,8 @@ export interface IContent extends Document {
     isFavorite: boolean;
     image?: string;
     siteName?: string;
+    transcriptText?: string;
+    transcriptFetched?: boolean;
     createdAt: Date;
     updatedAt: Date;
 }
@@ -41,6 +43,8 @@ const ContentSchema = new Schema<IContent>(
         isFavorite: { type: Boolean, default: false },
         image: { type: String, trim: true, maxlength: 2000 },
         siteName: { type: String, trim: true, maxlength: 200 },
+        transcriptText: { type: String, maxlength: 100_000 },
+        transcriptFetched: { type: Boolean, default: false },
     },
     { timestamps: true }
 );

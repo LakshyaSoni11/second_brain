@@ -73,6 +73,29 @@ export interface DashboardStats {
   tags: TagInfo[];
 }
 
+export interface GraphNode {
+  id: string;
+  title: string;
+  type: ContentType;
+  favorite: boolean;
+  tags: string[];
+  link?: string;
+}
+
+export interface GraphLink {
+  source: string;
+  target: string;
+  weight: number;
+  tags: string[];
+}
+
+export interface GraphData {
+  nodes: GraphNode[];
+  links: GraphLink[];
+  totalItems: number;
+  truncated: boolean;
+}
+
 export type AgentMode = "chat" | "run";
 
 export type AgentIcon = "bot" | "search" | "chart" | "sparkles";

@@ -14,6 +14,7 @@ import {
   Loader2,
   ClipboardList,
   Plus,
+  Sparkles,
 } from "lucide-react";
 import { Layout } from "../components/layout/Layout";
 import { CardGrid } from "../components/cards/CardGrid";
@@ -22,6 +23,7 @@ import type { SavePayload } from "../components/cards/ContentCard";
 import { AddContentModal } from "../components/modals/AddContentModal";
 import { ShareModal } from "../components/modals/ShareModal";
 import { TagsPanel } from "../components/modals/TagsPanel";
+import { SampleBrainModal } from "../components/onboarding/SampleBrainModal";
 import { useAuthStore } from "../store/authStore";
 import { useAgentStore } from "../store/agentStore";
 import { useContentStore } from "../store/contentStore";
@@ -52,6 +54,7 @@ export const DashboardPage: React.FC = () => {
   const [showModal, setShowModal] = useState(false);
   const [showShare, setShowShare] = useState(false);
   const [showTags, setShowTags] = useState(false);
+  const [showSample, setShowSample] = useState(false);
   const [shareData, setShareData] = useState<ShareInfo>({ isShared: false, shareLink: null });
   const [copied, setCopied] = useState(false);
   const [searchInput, setSearchInput] = useState("");
@@ -277,6 +280,7 @@ export const DashboardPage: React.FC = () => {
       onManageTags={() => setShowTags(true)}
       onSettings={() => navigate("/settings")}
       onProfile={() => navigate("/settings")}
+      onGraph={() => navigate("/graph")}
       username={user?.username}
       avatar={user?.avatar}
       shareData={shareData}
@@ -471,6 +475,9 @@ export const DashboardPage: React.FC = () => {
             <button onClick={openAdd} className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold bg-accent text-accent-text hover:bg-accent-hover transition-all">
               <Plus size={15} /> Add your first item
             </button>
+            <button onClick={() => setShowSample(true)} className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-medium bg-surface border border-border text-text-muted hover:bg-surface-hover transition-all">
+              <Sparkles size={15} /> Load sample brain
+            </button>
             <button onClick={() => setAgentsOpen(true)} className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-medium bg-surface border border-border text-text-muted hover:bg-surface-hover transition-all">
               <MessageCircle size={15} /> Ask Nuro
             </button>
@@ -515,6 +522,17 @@ export const DashboardPage: React.FC = () => {
       )}
 
       {showModal && <AddContentModal onClose={() => setShowModal(false)} />}
+      {showSample && (
+        <SampleBrainModal
+          onClose={() => setShowSample(false)}
+          onLoaded={() => {
+            setShowSample(false);
+            setPage(1);
+            loadContent();
+            toast("Sample brain loaded — explore your new items");
+          }}
+        />
+      )}
       {showTags && <TagsPanel open onClose={() => setShowTags(false)} onFilterTag={(tag) => setActiveTag(tag)} />}
       {showShare && (
         <ShareModal

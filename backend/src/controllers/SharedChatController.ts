@@ -6,6 +6,7 @@ import { Response } from "express";
 import { buildFallbackAnswer, retrieveBrain } from "../services/ragService";
 import { answerFromContext } from "../services/aiService";
 import User from "../models/User";
+import Content, { hashLink } from "../models/Content";
 
 
 const chatSchema = z.object({message: z.string().min(1).max(4000)});
@@ -22,7 +23,9 @@ const IN_MEMORY_QUOTA = new Map<string, {count: number; resetAt: number}>();
 
 export const askSharedBrain = async (req: AuthRequest, res: Response): Promise<void> =>{
     try {
-        const {userId: ownerId} = await loadBrainOwner(req.params.hash);
+        const hash = typeof req.params.hash === "string" ? req.params.hash : undefined;
+        if (!hash) { res.status(400).json({ message: "Missing hash" }); return; }
+        const {userId: ownerId} = await loadBrainOwner(hash);
         const parsed = chatSchema.safeParse(req.body);
         if (!parsed.success){
             res.status(400).json({message:"Invalid message"}); return;
@@ -49,9 +52,58 @@ export const askSharedBrain = async (req: AuthRequest, res: Response): Promise<v
     } catch (error) {
         if(error instanceof AppError){
             res.status(error.statusCode).json({message: error.message});
+            return;
         }
-        res.status(500).json({message: "Failed to answer"})
+        res.status(500).json({message: "Failed to answer"});
     }
 }
 
-export const copyBrain = async ()
+export const copySharedBrain = async (req: AuthRequest, res: Response): Promise<void> =>{
+    try {
+        if(!req.userId) throw new AppError(401, "Unauthorized");
+        const hash = typeof req.params.hash === "string" ? req.params.hash : undefined;
+        if (!hash) throw new AppError(400, "Missing hash");
+        const {userId: ownerId} = await loadBrainOwner(hash);
+        const parsed = copySchema.safeParse(req.body);
+        const filter: Record<string, unknown> = {userId:  ownerId };
+    if(parsed.success && parsed.data.ids?.length) filter._id = {$in: parsed.data.ids};
+
+    const docs = await Content.find(filter).limit(200);
+    if(!docs) throw new AppError(404, "No content found");
+    
+    let added = 0, skipped = 0;
+
+    for (const doc of docs){
+        const linkHash = hashLink(doc.link);
+        if(linkHash){
+            const exists = await Content.exists({
+                userId: req.userId,
+                linkHash });
+            if(exists){skipped++; continue;}
+            
+        }
+        await Content.create({
+            userId: req.userId,
+            type: doc.type,
+            title: doc.title,
+            tags: doc.tags || [],
+            ...(doc.link ? { link: doc.link } : {}),
+            ...(linkHash ? { linkHash } : {}),
+            ...(doc.description ? { description: doc.description } : {}),
+        });
+        added++;
+    }
+    res.json( {message: `Copied ${added} item(s)`, added, skipped });
+
+    } catch (error) {
+        if(error){
+            if(error instanceof AppError){
+                res.status(error.statusCode).json({
+                    message: error.message
+                }); return;
+            }
+            res.status(500).json({message: "Failed to copy brain"});
+        }
+        
+    }
+};

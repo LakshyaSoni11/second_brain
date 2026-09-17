@@ -1,5 +1,5 @@
 import React from "react";
-import { Twitter, Youtube, FileText, Link2, Tag, LineChart, LayoutDashboard, Settings, X } from "lucide-react";
+import { Twitter, Youtube, FileText, Link2, Tag, LineChart, LayoutDashboard, Settings, Network, X } from "lucide-react";
 import type { ContentFilter } from "../../types";
 
 type NavItem = { label: string; value: ContentFilter; icon: React.ReactNode };
@@ -19,10 +19,11 @@ interface SidebarProps {
   onTypeChange: (type: ContentFilter) => void;
   onManageTags?: () => void;
   onSettings?: () => void;
+  onGraph?: () => void;
   onClose?: () => void;
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({ activeType, onTypeChange, onManageTags, onSettings, onClose }) => {
+export const Sidebar: React.FC<SidebarProps> = ({ activeType, onTypeChange, onManageTags, onSettings, onGraph, onClose }) => {
   const handleSelect = (value: ContentFilter) => {
     onTypeChange(value);
     onClose?.();
@@ -61,6 +62,18 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeType, onTypeChange, onMa
 
       {(onManageTags || onSettings) && (
         <div className="mt-4 pt-4 border-t border-border space-y-1">
+          {onGraph && (
+            <button
+              onClick={() => {
+                onGraph();
+                onClose?.();
+              }}
+              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-text-muted hover:bg-surface-hover hover:text-text transition-all duration-200 border border-transparent"
+            >
+              <Network size={16} />
+              Graph view
+            </button>
+          )}
           {onManageTags && (
             <button
               onClick={() => {
