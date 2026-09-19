@@ -3,9 +3,11 @@ import z from "zod";
 import { AppError } from "../middlewares/errorHandler";
 import { AuthRequest } from "../middlewares/authMiddleware";
 import Content, { hashLink } from "../models/Content";
+import Collection from "../models/Collection";
 import { fetchPageMetadata } from "../services/metadataService";
 import { Types } from "mongoose";
 import { getYoutubeTranscript } from "../services/transcriptService";
+import { invalidateCache } from "../middlewares/cache";
 
 
 const baseFields = {
@@ -40,6 +42,7 @@ const addContentSchema = z
 const updateContentSchema = z.object({
     type: z.enum(["tweet", "video", "doc", "link", "tag", "note"]).optional(),
     title: z.string().min(1, "Title is required").max(200).optional(),
+    readLater: z.boolean().optional(),
     ...baseFields,
 });
 
@@ -51,11 +54,11 @@ const requireUserId = (req: AuthRequest): string => {
 };
 
 // GET /api/content - Fetch content for logged-in user
-// Query: type, tag, q (search), favorite, page, limit
+// Query: type, tag, q (search), favorite, readLater, collection, page, limit
 export const getContent = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         const userId = requireUserId(req);
-        const { type, tag, q, favorite } = req.query;
+        const { type, tag, q, favorite, readLater, collection } = req.query;
         const page = Math.max(1, parseInt(req.query.page as string, 10) || 1);
         const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string, 10) || 20));
 
@@ -65,6 +68,16 @@ export const getContent = async (req: AuthRequest, res: Response): Promise<void>
         if (tag && typeof tag === "string") filter.tags = { $in: [tag] };
         if (q && typeof q === "string" && q.trim()) filter.$text = { $search: q.trim() };
         if (favorite === "true") filter.isFavorite = true;
+        if (readLater === "true") filter.readLater = true;
+
+        if (collection && typeof collection === "string") {
+            const itemIds = await Collection.findOne({ _id: collection, userId }).select("itemIds");
+            if (!itemIds || itemIds.itemIds.length === 0) {
+                res.json({ content: [], pagination: { page, limit, total: 0, totalPages: 0 } });
+                return;
+            }
+            filter._id = { $in: itemIds.itemIds };
+        }
 
         const [content, total] = await Promise.all([
             Content.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit),
@@ -281,6 +294,9 @@ export const addContent = async (req: AuthRequest, res: Response): Promise<void>
         }
 
         res.status(201).json({ message: "Content added", content });
+        // Invalidate cache for this user's content and stats
+        await invalidateCache(`content:${userId}:*`);
+        await invalidateCache(`status:${userId}:*`);
     } catch (error) {
         res.status(500).json({ message: "Failed to add content" });
     }
@@ -302,6 +318,7 @@ export const updateContent = async (req: AuthRequest, res: Response): Promise<vo
         if (data.type !== undefined) update.type = data.type;
         if (data.title !== undefined && data.title.trim()) update.title = data.title.trim();
         if (data.description !== undefined) update.description = data.description;
+        if (data.readLater !== undefined) update.readLater = data.readLater;
 
         if (data.tags !== undefined) update.tags = data.tags;
 
@@ -327,6 +344,9 @@ export const updateContent = async (req: AuthRequest, res: Response): Promise<vo
         if (!content) throw new AppError(404, "Content not found");
 
         res.json({ message: "Content updated", content });
+        // Invalidate cache for this user's content and stats
+        await invalidateCache(`content:${userId}:*`);
+        await invalidateCache(`status:${userId}:*`);
     } catch (error) {
         if (error instanceof AppError) {
             res.status(error.statusCode).json({ message: error.message });
@@ -349,6 +369,9 @@ export const toggleFavorite = async (req: AuthRequest, res: Response): Promise<v
         await content.save();
 
         res.json({ message: setFavorite ? "Added to favorites" : "Removed from favorites", content });
+        // Invalidate cache for this user's content and stats
+        await invalidateCache(`content:${userId}:*`);
+        await invalidateCache(`status:${userId}:*`);
     } catch (error) {
         if (error instanceof AppError) {
             res.status(error.statusCode).json({ message: error.message });
@@ -368,7 +391,10 @@ export const deleteContent = async (req: AuthRequest, res: Response): Promise<vo
 
         await Content.deleteOne({ _id: id, userId });
         res.json({ message: "Content deleted" });
-    } catch (error) {
+        // Invalidate cache for this user's content and stats
+        await invalidateCache(`content:${userId}:*`);
+        await invalidateCache(`status:${userId}:*`);
+        } catch (error) {
         if (error instanceof AppError) {
             res.status(error.statusCode).json({ message: error.message });
             return;
@@ -376,3 +402,8 @@ export const deleteContent = async (req: AuthRequest, res: Response): Promise<vo
         res.status(500).json({ message: "Internal server error" });
     }
 };
+
+//**Why invalidation matters:** Without it, a user who adds content and
+// refreshes the dashboard would see stale data for up to 30 seconds. Invalidating
+// on writes ensures the cache is cleared immediately, while reads still benefit
+// from caching.

@@ -10,16 +10,29 @@ services:
       timeout: 5s
       retries: 5
 
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   backend:
     build: ./backend
     restart: unless-stopped
     depends_on:
       mongo:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
       NODE_ENV: production
       PORT: 3001
       MONGO_URI: mongodb://mongo:27017/secondBrain
+      REDIS_URL: redis://redis:6379
       JWT_SECRET: ${JWT_SECRET:-change_this_in_production_to_a_long_random_string}
       CLIENT_URL: ${CLIENT_URL:-http://localhost}
       BACKEND_URL: ${BACKEND_URL:-http://localhost/api}

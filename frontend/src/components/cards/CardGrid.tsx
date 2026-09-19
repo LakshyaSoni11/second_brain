@@ -7,6 +7,7 @@ interface CardGridProps {
   onDelete?: (id: string) => void;
   onSave?: (id: string, payload: SavePayload) => Promise<void>;
   onToggleFavorite?: (id: string, currentValue: boolean) => void;
+  onToggleReadLater?: (id: string, currentValue: boolean) => void;
   onSummarized?: (item: { _id: string; summary?: string }) => void;
   readOnly?: boolean;
   selectable?: boolean;
@@ -19,6 +20,7 @@ export const CardGrid: React.FC<CardGridProps> = ({
   onDelete,
   onSave,
   onToggleFavorite,
+  onToggleReadLater,
   onSummarized,
   readOnly,
   selectable,
@@ -34,6 +36,7 @@ export const CardGrid: React.FC<CardGridProps> = ({
           onDelete={onDelete}
           onSave={onSave}
           onToggleFavorite={onToggleFavorite}
+          onToggleReadLater={onToggleReadLater}
           onSummarized={onSummarized}
           readOnly={readOnly}
           selectable={selectable}

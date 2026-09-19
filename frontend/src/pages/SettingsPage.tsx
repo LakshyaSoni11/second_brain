@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { Settings, User as UserIcon, ChevronLeft, Save, Shield, KeyRound, Loader2, Trash2, CheckCircle2 } from "lucide-react";
+import { Settings, User as UserIcon, ChevronLeft, Save, Shield, KeyRound, Loader2, Trash2, CheckCircle2, Mail } from "lucide-react";
 import { Layout } from "../components/layout/Layout";
 import { useAuthStore } from "../store/authStore";
 import { userAPI } from "../api/axios";
@@ -43,6 +43,8 @@ export const SettingsPage: React.FC = () => {
   const [shareData] = useState<ShareInfo>({ isShared: false, shareLink: null });
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [emailDigest, setEmailDigest] = useState<boolean>(user?.emailDigest ?? false);
+  const [digestBusy, setDigestBusy] = useState(false);
 
   useEffect(() => {
     const fetch = async () => {
@@ -54,6 +56,7 @@ export const SettingsPage: React.FC = () => {
         username: p.username ?? "",
         email: p.email ?? "",
       });
+      setEmailDigest(!!p.emailDigest);
       setUser(p);
     };
     fetch().catch(() => {});
@@ -226,6 +229,41 @@ export const SettingsPage: React.FC = () => {
                 </div>
               )}
             </div>
+          </Card>
+
+          <Card title="Weekly digest" icon={<Mail size={16} />}>
+            <p className="text-sm text-text-muted mb-3">
+              Get an email every Monday summarizing what you saved last week.
+            </p>
+            <button
+              type="button"
+              onClick={async () => {
+                setDigestBusy(true);
+                try {
+                  const next = !emailDigest;
+                  await userAPI.updateDigest(next);
+                  setEmailDigest(next);
+                  setMsg(next ? "Weekly digest enabled." : "Weekly digest disabled.");
+                } catch (e) {
+                  setErr((e as { response?: { data?: { message?: string } } })?.response?.data?.message || "Failed to update digest preference");
+                } finally {
+                  setDigestBusy(false);
+                }
+              }}
+              disabled={digestBusy}
+              className="flex items-center justify-between w-full px-3 py-2.5 rounded-xl bg-surface border border-border text-text hover:border-border-strong transition-all disabled:opacity-50"
+            >
+              <span className="flex items-center gap-2 text-sm">
+                <Mail size={14} className="text-text-muted" /> Weekly email digest
+              </span>
+              <span
+                className={`relative w-10 h-5 rounded-full transition-colors ${emailDigest ? "bg-emerald-500/60" : "bg-surface-hover border border-border"}`}
+              >
+                <span
+                  className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-transform ${emailDigest ? "translate-x-5" : "translate-x-0.5"}`}
+                />
+              </span>
+            </button>
           </Card>
 
           <Card title="Danger zone" icon={<Trash2 size={16} />}>

@@ -2,6 +2,7 @@ import { AgentChatMessage, AgentDef, AgentStreamEvent, AgentToolCall, AgentToolR
 import Content, { IContent } from "../models/Content";
 import { groq } from "@ai-sdk/groq";
 import { AGENT_TOOLS } from "./tools";
+import { parseDueAt } from "./tools";
 import { generateText, streamText, tool, ToolSet } from "ai";
 import { AGENTS } from "./registry";
 
@@ -222,6 +223,7 @@ const buildNuroIntro = (): string[] => [
     "- **Organize** — \"organize my tags\" to clean up your tag structure",
     "- **Save** — \"save this link: <url>\" to capture something new",
     "- **Summarize** — \"summarize <title>\" for a short take on a saved item",
+    "- **Remind** — \"remind me to ... on Saturday 9am\" to schedule a reminder",
     "",
     "Type anything above and I'll take care of it. 😊",
 ];
@@ -286,6 +288,69 @@ const fallbackChat = async(opts:{
         for (const t of (tags.tags ?? []).slice(0, 6)) lines.push(`- ${t.name} (${t.count})`);
         lines.push("","## Suggested merges", "- (your similar tags will appear here — e.g. `ml` vs `machine-learning`)");
         lines.push("", `> You currently have ${tags?.tags?.length ?? 0} tags. For AI-generated merge suggestions, set GROQ_API_KEY in backend/.env.`);
+        return await finishTurn(lines.join("\n"), toolCalls, emit, opts.aborted);
+    }
+
+    // --- Intent: schedule a reminder ---
+    if (/(remind|reminder|remember)/.test(query)) {
+        const dueAt = parseDueAt(query);
+        const text = message
+            .replace(/^(can you|could you|please|hey|hi|hiya|nuro)\s*/i, "")
+            .replace(/^\s*remind\s*me\s*(?:to|about|that)?\s*/i, "")
+            .replace(/\s+(?:on|at|by)\s+.*$/i, "")
+            .trim() || "Reminder";
+        const res = await runToolRaw("schedule_reminder", userId, {
+            text,
+            dueAt: dueAt ? dueAt.toISOString() : undefined,
+        });
+        toolCalls.push({ name: "schedule_reminder", args: { text, dueAt: dueAt ? dueAt.toISOString() : undefined }, result: res });
+        const lines: string[] = [];
+        if (res?.ok && dueAt) {
+            lines.push(`Got it! I'll remind you to **${text}** on **${dueAt.toDateString()} at ${dueAt.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"})}**.`);
+        } else {
+            lines.push(
+                res?.error ?? "I couldn't figure out when to remind you.",
+                "",
+                `Try something like: "remind me to ${text || "water the plants"} on Saturday 9am".`
+            );
+        }
+        return await finishTurn(lines.join("\n"), toolCalls, emit, opts.aborted);
+    }
+
+    // --- Intent: summarize a saved item ---
+    if (/summari[sz]e|summary|tl;?dr|short take/.test(query)) {
+        const topic = message
+            .replace(/^(can you|could you|please|hey|hi|hiya|nuro)\s*/i, "")
+            .replace(/^\s*summari[sz]e[d]?\s*/i, "")
+            .replace(/\s*(for|about)\s+me\s*$/i, "")
+            .trim();
+        const sumRes = await runToolRaw("brain_search", userId, { q: topic, limit: 5 });
+        const matches = sumRes?.data as
+            | { items?: Array<{ _id: string; title: string; tags: string[]; summary?: string }> }
+            | undefined;
+        toolCalls.push({ name: "brain_search", args: { q: topic, limit: 5 }, result: matches });
+
+        const target = matches?.items?.[0];
+        if (!target) {
+            const lines = [
+                `I don't have anything saved about **"${topic}"**.`,
+                "",
+                'Try again with an exact title, or tell me "research <title>" to see matching items.',
+            ];
+            return await finishTurn(lines.join("\n"), toolCalls, emit, opts.aborted);
+        }
+
+        const summary = await runToolRaw("summarize_item", userId, { id: target._id });
+        toolCalls.push({ name: "summarize_item", args: { id: target._id }, result: summary });
+        const text = (summary as { data?: { summary?: string } } | undefined)?.data?.summary;
+
+        const lines: string[] = [`## ${target.title}`];
+        if (text) {
+            lines.push("", text);
+        } else {
+            lines.push("", "I couldn't generate a summary for this item right now — try the LLM path by setting GROQ_API_KEY.");
+        }
+        if (target.tags?.length) lines.push("", `_Tags: ${target.tags.join(", ")}_`);
         return await finishTurn(lines.join("\n"), toolCalls, emit, opts.aborted);
     }
 

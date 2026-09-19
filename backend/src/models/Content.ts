@@ -17,6 +17,7 @@ export interface IContent extends Document {
     siteName?: string;
     transcriptText?: string;
     transcriptFetched?: boolean;
+    readLater: boolean;
     createdAt: Date;
     updatedAt: Date;
 }
@@ -45,6 +46,7 @@ const ContentSchema = new Schema<IContent>(
         siteName: { type: String, trim: true, maxlength: 200 },
         transcriptText: { type: String, maxlength: 100_000 },
         transcriptFetched: { type: Boolean, default: false },
+        readLater: {type: Boolean, default: false},
     },
     { timestamps: true }
 );
@@ -55,6 +57,8 @@ ContentSchema.index({ userId: 1, createdAt: -1 });
 ContentSchema.index({ userId: 1, linkHash: 1 }, { unique: true, partialFilterExpression: { linkHash: { $type: "string" } } });
 // full-text search over title + description + tags
 ContentSchema.index({ title: "text", description: "text", tags: "text" });
+
+ContentSchema.index({userId: 1, readLater: 1, createdAt: -1})
 
 export const hashLink = (link?: string): string | undefined => {
     if (!link) return undefined;

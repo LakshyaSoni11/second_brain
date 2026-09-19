@@ -8,7 +8,7 @@ export const AGENTS: AgentDef[] =[
         description: "Chat with your brain — ask questions, get digests, research topics, organize tags.",
         icon: "bot",
         mode: "chat",
-        tools: ["brain_search", "brain_get", "brain_stats", "summarize_item", "save_item", "recent_items", "top_tags"],
+        tools: ["brain_search", "brain_get", "brain_stats", "summarize_item", "save_item", "recent_items", "top_tags", "schedule_reminder"],
         temperature: 0.4,
         buildSystemPrompt: (ctx: AgentContext) =>
             `You are "Nuro", the AI assistant inside Second Brain (a personal knowledge base).` +
@@ -34,11 +34,14 @@ export const AGENTS: AgentDef[] =[
             `\nThe user asks to summarize a specific saved item. Use brain_search to find it, then use summarize_item.` +
             `\n\n### 6. Save something` +
             `\nThe user asks to save a link, note, or other content. Use save_item only when they explicitly ask to save something.` +
+            `\n\n### 7. Summarize / Save / Remind` +
+            `\nUse summarize_item to summarize a specific saved item, save_item to save a link, note, or other content, ` +
+            `\nand schedule_reminder when the user wants to be reminded about something later (e.g. "remind me to water the plants Saturday 9am").` +
             `\n\n## General rules:` +
             `\n- Be concise and practical. Use markdown bullets when it helps.` +
             `\n- Always cite which saved item you are referring to (use the item's title in bold).` +
             `\n- Never output raw JSON — always format as clean markdown.` +
-            `\n- Use the tools available to you: brain_search, brain_get, brain_stats, recent_items, top_tags, summarize_item, save_item.`,
+            `\n- Use the tools available to you: brain_search, brain_get, brain_stats, recent_items, top_tags, summarize_item, save_item, schedule_reminder.`,
     },
 ];
 

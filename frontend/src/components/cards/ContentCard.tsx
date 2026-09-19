@@ -9,6 +9,7 @@ import {
   Trash2,
   ExternalLink,
   Star,
+  Bookmark,
   Sparkles,
   Pencil,
   X,
@@ -54,6 +55,7 @@ interface ItemShape {
   tags: string[];
   summary?: string;
   isFavorite?: boolean;
+  readLater?: boolean;
   image?: string;
   siteName?: string;
   createdAt: string;
@@ -64,6 +66,7 @@ interface ContentCardProps {
   onDelete?: (id: string) => void;
   onSave?: (id: string, payload: SavePayload) => Promise<void>;
   onToggleFavorite?: (id: string, currentValue: boolean) => void;
+  onToggleReadLater?: (id: string, currentValue: boolean) => void;
   onSummarized?: (item: { _id: string; summary?: string }) => void;
   readOnly?: boolean;
   selectable?: boolean;
@@ -76,6 +79,7 @@ export const ContentCard: React.FC<ContentCardProps> = ({
   onDelete,
   onSave,
   onToggleFavorite,
+  onToggleReadLater,
   onSummarized,
   readOnly,
   selectable,
@@ -336,15 +340,27 @@ export const ContentCard: React.FC<ContentCardProps> = ({
             <p className="text-xs text-text-faint">
               {new Date(item.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
             </p>
-            {!readOnly && onToggleFavorite && (
-              <button
-                onClick={() => onToggleFavorite(item._id, !!item.isFavorite)}
-                className={`p-1 rounded-lg transition-all ${item.isFavorite ? "text-amber-500" : "text-text-faint hover:text-amber-500"}`}
-                aria-label={item.isFavorite ? "Remove from favorites" : "Add to favorites"}
-              >
-                {item.isFavorite ? <Star size={14} fill="currentColor" /> : <Star size={14} />}
-              </button>
-            )}
+            <div className="flex items-center gap-1">
+              {!readOnly && onToggleReadLater && (
+                <button
+                  onClick={() => onToggleReadLater(item._id, !!item.readLater)}
+                  className={`p-1 rounded-lg transition-all ${item.readLater ? "text-accent" : "text-text-faint hover:text-accent"}`}
+                  aria-label={item.readLater ? "Remove from read later" : "Save for later"}
+                  title="Read later"
+                >
+                  {item.readLater ? <Bookmark size={14} fill="currentColor" /> : <Bookmark size={14} />}
+                </button>
+              )}
+              {!readOnly && onToggleFavorite && (
+                <button
+                  onClick={() => onToggleFavorite(item._id, !!item.isFavorite)}
+                  className={`p-1 rounded-lg transition-all ${item.isFavorite ? "text-amber-500" : "text-text-faint hover:text-amber-500"}`}
+                  aria-label={item.isFavorite ? "Remove from favorites" : "Add to favorites"}
+                >
+                  {item.isFavorite ? <Star size={14} fill="currentColor" /> : <Star size={14} />}
+                </button>
+              )}
+            </div>
           </div>
         </>
       )}

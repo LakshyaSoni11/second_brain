@@ -17,10 +17,22 @@ import tagRoutes from "./routes/tagRoutes";
 import userRoutes from "./routes/userRoutes";
 import onboardingRoutes from "./routes/onboardingRoutes";
 import captureRoutes from "./routes/captureRoutes";
+import importRoutes from "./routes/importRoutes";
+import reminderRoutes from "./routes/reminderRoutes";
+import collectionRoutes from "./routes/collectionRoutes";
 import { errorHandler, notFound } from "./middlewares/errorHandler";
 import "./config/passport";
-
+import { startReminderWorker } from "./jobs/reminderWorker";
+import { startDigestCron } from "./jobs/digestCron";
+import { connectRedis, disconnectRedis, getRedis } from "./config/redis";
+import RedisStore from "rate-limit-redis";
+import type { RedisReply } from "rate-limit-redis";
 dotenv.config();
+
+// Redis for shared rate-limiting state — falls back to in-memory when unavailable.
+if (process.env.NODE_ENV !== "test") {
+    void connectRedis();
+}
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -45,43 +57,45 @@ app.use(
     })
 );
 
+
+
 // Logging — Apache-style, tags each line with the request id
 app.use(
-    morgan(':reqid "GET" :method :url :status :response-time ms', {
+    morgan(':reqid ":method :url" :status :response-time ms', {
         skip: (req) => req.path === "/health" || req.path === "/api/health",
     })
 );
 morgan.token("reqid", (req: express.Request) => String(req.id || "-"));
 
+const createRateLimitStore = () => {
+    const redisClient = getRedis();
+    if (redisClient) {
+        return new RedisStore({
+            sendCommand: (...args: Parameters<typeof redisClient.call>) =>
+                redisClient.call(...args) as Promise<RedisReply>,
+            prefix: "rl:",
+        });
+    }
+    return undefined; // express-rate-limit defaults to its in-memory store when Redis is unavailable
+};
+
+const buildLimiter = (windowMs: number, limit: number, message: string) => {
+    const store = createRateLimitStore();
+    return rateLimit({
+        windowMs,
+        limit,
+        ...(store ? { store } : {}),
+        standardHeaders: "draft-7",
+        legacyHeaders: false,
+        message: { message },
+    });
+};
+
 // Rate limiting — protect auth, content & AI endpoints from abuse
-const authLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    limit: 100,
-    standardHeaders: "draft-7",
-    legacyHeaders: false,
-    message: { message: "Too many requests, please try again later" },
-});
-const contentLimiter = rateLimit({
-    windowMs: 60 * 1000,
-    limit: 120,
-    standardHeaders: "draft-7",
-    legacyHeaders: false,
-    message: { message: "Too many content requests, please slow down" },
-});
-const aiLimiter = rateLimit({
-    windowMs: 60 * 1000,
-    limit: 20,
-    standardHeaders: "draft-7",
-    legacyHeaders: false,
-    message: { message: "Too many AI requests, please slow down" },
-});
-const shareLimiter = rateLimit({
-    windowMs: 60 * 1000,
-    limit: 30,
-    standardHeaders: "draft-7",
-    legacyHeaders: false,
-    message: { message: "Too many share requests, please slow down" },
-});
+const authLimiter = buildLimiter(15 * 60 * 1000, 100, "Too many requests, please try again later");
+const contentLimiter = buildLimiter(60 * 1000, 120, "Too many content requests, please slow down");
+const aiLimiter = buildLimiter(60 * 1000, 20, "Too many AI requests, please slow down");
+const shareLimiter = buildLimiter(60 * 1000, 30, "Too many share requests, please slow down");
 
 // Routes (supports both /api/v1 and /api for frontend compatibility)
 app.use("/api/v1/auth", authLimiter, authRoutes);
@@ -109,15 +123,35 @@ app.use("/api/v1/onboarding", contentLimiter, onboardingRoutes);
 app.use("/api/onboarding", contentLimiter, onboardingRoutes);
 
 app.use("/api/v1/capture", contentLimiter, captureRoutes);
-app.use("/api/v1/capture", contentLimiter, captureRoutes);
+app.use("/api/capture", contentLimiter, captureRoutes);
+
+app.use("/api/v1/import", contentLimiter, importRoutes);
+app.use("/api/import", contentLimiter, importRoutes);
+
+app.use("/api/v1/reminders", contentLimiter, reminderRoutes);
+app.use("/api/reminders", contentLimiter, reminderRoutes);
+
+app.use("/api/v1/collections", contentLimiter, collectionRoutes);
+app.use("/api/collections", contentLimiter, collectionRoutes);
 
 // Health check - reports DB connectivity for load balancers / uptime monitors
 const healthCheck = async (_: express.Request, res: express.Response) => {
     const dbState = mongoose.connection.readyState;
     const dbUp = dbState === 1;
+    const redisClient = getRedis();
+    let redisUp = false;
+    if(redisClient){
+        try {
+            await redisClient.ping();
+            redisUp = true;
+        } catch (error) {
+            redisUp = false;
+        }
+    }
     res.status(dbUp ? 200 : 503).json({
         status: dbUp ? "OK" : "DEGRADED",
         db: dbUp ? "connected" : `disconnected (state ${dbState})`,
+        cache: redisUp ? "connected" : "unavailable",
         timestamp: new Date().toISOString(),
     });
 };
@@ -133,13 +167,18 @@ app.use(errorHandler);
 const startServer = async () => {
     try {
         await connectDB();
+        await connectRedis();
         const server = app.listen(PORT, () => {
             console.log(`🚀 Server running on http://localhost:${PORT}`);
         });
 
+        startReminderWorker();
+        startDigestCron();
+
         const shutdown = async (signal: string) => {
             console.log(`\n${signal} received. Shutting down gracefully...`);
             server.close(async () => {
+                await disconnectRedis();
                 await mongoose.connection.close();
                 console.log("✅ Server shut down.");
                 process.exit(0);

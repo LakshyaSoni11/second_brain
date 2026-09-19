@@ -1,11 +1,14 @@
 import { useCallback, useRef, useState } from "react";
 import { streamAgentChat } from "../api/agentAPI";
+import { useAgentStore } from "../store/agentStore";
 import type { AgentMessage, AgentToolCall } from "../types/agent";
 
 const uid = (): string => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()));
 
 export const useAgentChat = (agentId: string) => {
-  const [messages, setMessages] = useState<AgentMessage[]>([]);
+  const messages = useAgentStore((s) => s.messages);
+  const setMessages = useAgentStore((s) => s.setMessages);
+  const resetMessages = useAgentStore((s) => s.resetMessages);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const ctrlRef = useRef<AbortController | null>(null);
@@ -13,10 +16,10 @@ export const useAgentChat = (agentId: string) => {
   const reset = useCallback(() => {
     ctrlRef.current?.abort();
     ctrlRef.current = null;
-    setMessages([]);
+    resetMessages();
     setRunning(false);
     setError(null);
-  }, []);
+  }, [resetMessages]);
 
   const send = useCallback(
     (text: string, silent = false) => {
@@ -77,7 +80,7 @@ export const useAgentChat = (agentId: string) => {
         },
       });
     },
-    [agentId, messages, running]
+    [agentId, messages, running, setMessages]
   );
 
   // Auto-greet when the panel opens: streams Nuro's intro without a user bubble.

@@ -15,7 +15,7 @@ const requireUserId = (req: AuthRequest): string => {
 export const getProfile = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         const userId = requireUserId(req);
-        const user = await User.findById(userId).select("username email displayName avatar provider isVerified createdAt");
+        const user = await User.findById(userId).select("username email displayName avatar provider isVerified emailDigest createdAt");
         if (!user) throw new AppError(404, "User not found");
         res.json({
             user: {
@@ -26,6 +26,7 @@ export const getProfile = async (req: AuthRequest, res: Response): Promise<void>
                 avatar: user.avatar ?? null,
                 provider: user.provider ?? "local",
                 isVerified: user.isVerified,
+                emailDigest: user.emailDigest ?? false,
             },
         });
     } catch (error) {
@@ -57,7 +58,7 @@ export const updateProfile = async (req: AuthRequest, res: Response): Promise<vo
         if (avatar !== undefined) update.avatar = avatar.trim() || undefined;
 
         const user = await User.findByIdAndUpdate(userId, { $set: update }, { returnDocument: "after" }).select(
-            "username email displayName avatar provider"
+            "username email displayName avatar provider emailDigest"
         );
         res.json({
             message: "Profile updated",
@@ -68,10 +69,47 @@ export const updateProfile = async (req: AuthRequest, res: Response): Promise<vo
                 displayName: user?.displayName ?? null,
                 avatar: user?.avatar ?? null,
                 provider: user?.provider ?? "local",
+                emailDigest: user?.emailDigest ?? false,
             },
         });
     } catch (error) {
         res.status(500).json({ message: "Failed to update profile" });
+    }
+};
+
+// PUT /api/user/digest — toggle weekly email digest
+export const updateDigest = async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const userId = requireUserId(req);
+        const parsed = z
+            .object({
+                emailDigest: z.boolean("emailDigest must be a boolean"),
+            })
+            .safeParse(req.body);
+        if (!parsed.success) {
+            res.status(400).json({ message: parsed.error.issues[0]?.message || "Invalid data" });
+            return;
+        }
+        const { emailDigest } = parsed.data;
+        const user = await User.findByIdAndUpdate(
+            userId,
+            { $set: { emailDigest } },
+            { returnDocument: "after" }
+        ).select("username email displayName avatar provider emailDigest");
+        res.json({
+            message: "Digest preference updated",
+            user: {
+                id: user?._id,
+                username: user?.username,
+                email: user?.email,
+                displayName: user?.displayName ?? null,
+                avatar: user?.avatar ?? null,
+                provider: user?.provider ?? "local",
+                emailDigest: user?.emailDigest ?? false,
+            },
+        });
+    } catch (error) {
+        res.status(500).json({ message: "Failed to update digest preference" });
     }
 };
 

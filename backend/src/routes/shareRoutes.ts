@@ -2,6 +2,7 @@ import { Router } from "express";
 import { toggleShare, getShareStatus, getSharedBrain } from "../controllers/shareController";
 import { authenticate } from "../middlewares/authMiddleware";
 import { askSharedBrain, copySharedBrain } from "../controllers/SharedChatController";
+import { cacheMiddleware } from "../middlewares/cache";
 
 const router = Router();
 
@@ -12,7 +13,7 @@ router.post("/share", authenticate, toggleShare);
 router.get("/share/status", authenticate, getShareStatus);
 
 // Public endpoint to view a shared brain by hash
-router.get("/:hash", getSharedBrain);
+router.get("/:hash",cacheMiddleware({ttlSeconds:60, keyPrefix: "brain"}), getSharedBrain);
 
 //route to chat with shared brain
 router.post("/:hash/chat", askSharedBrain);

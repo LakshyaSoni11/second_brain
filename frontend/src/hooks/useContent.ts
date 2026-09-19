@@ -8,6 +8,8 @@ export interface FetchParams {
   tag?: string;
   q?: string;
   favorite?: boolean;
+  readLater?: boolean;
+  collection?: string;
   page?: number;
   limit?: number;
   append?: boolean;
@@ -27,6 +29,8 @@ export const useContent = () => {
           tag: params.tag,
           q: params.q,
           favorite: params.favorite,
+          readLater: params.readLater,
+          collection: params.collection,
           page: params.page,
           limit: params.limit,
         });
@@ -72,6 +76,14 @@ export const useContent = () => {
     [updateItem]
   );
 
+  const toggleReadLater = useCallback(
+    async (id: string, currentValue: boolean) => {
+      const { data } = await contentAPI.toggleReadLater(id, !currentValue);
+      updateItem(data.content as Content);
+    },
+    [updateItem]
+  );
+
   const remove = useCallback(
     async (id: string) => {
       await contentAPI.delete(id);
@@ -80,5 +92,5 @@ export const useContent = () => {
     [removeContent]
   );
 
-  return { content, loading, pagination, fetchAll, add, update, toggleFavorite, remove };
+  return { content, loading, pagination, fetchAll, add, update, toggleFavorite, toggleReadLater, remove };
 };

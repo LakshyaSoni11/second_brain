@@ -3,7 +3,7 @@ import { Sidebar } from "./Sidebar";
 import { Navbar } from "./Navbar";
 import { AgentPanel } from "../agents/AgentPanel";
 import { FloatingChat } from "../agents/FloatingChat";
-import type { ContentFilter, ShareInfo } from "../../types";
+import type { ContentFilter, ShareInfo, Collection } from "../../types";
 
 interface LayoutProps {
   activeType: ContentFilter;
@@ -12,6 +12,9 @@ interface LayoutProps {
   onSettings?: () => void;
   onProfile?: () => void;
   onGraph?: () => void;
+  collections?: Collection[];
+  activeCollection?: string | null;
+  onSelectCollection?: (id: string | null) => void;
   username?: string;
   avatar?: string | null;
   shareData: ShareInfo;
@@ -31,6 +34,9 @@ export const Layout: React.FC<LayoutProps> = ({
   onSettings,
   onProfile,
   onGraph,
+  collections,
+  activeCollection,
+  onSelectCollection,
   username,
   avatar,
   shareData,
@@ -47,7 +53,16 @@ export const Layout: React.FC<LayoutProps> = ({
   return (
     <div className="flex min-h-screen bg-bg">
       <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen border-r border-border bg-surface">
-        <Sidebar activeType={activeType} onTypeChange={onTypeChange} onManageTags={onManageTags} onSettings={onSettings} onGraph={onGraph} />
+        <Sidebar
+          activeType={activeType}
+          onTypeChange={onTypeChange}
+          onManageTags={onManageTags}
+          onSettings={onSettings}
+          onGraph={onGraph}
+          collections={collections}
+          activeCollection={activeCollection}
+          onSelectCollection={onSelectCollection}
+        />
       </aside>
 
       {sidebarOpen && (
@@ -64,6 +79,9 @@ export const Layout: React.FC<LayoutProps> = ({
               onSettings={onSettings}
               onGraph={onGraph}
               onClose={() => setSidebarOpen(false)}
+              collections={collections}
+              activeCollection={activeCollection}
+              onSelectCollection={onSelectCollection}
             />
           </div>
         </div>

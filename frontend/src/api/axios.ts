@@ -44,6 +44,8 @@ export interface ContentQuery {
   tag?: string;
   q?: string;
   favorite?: boolean;
+  readLater?: boolean;
+  collection?: string;
   page?: number;
   limit?: number;
 }
@@ -73,6 +75,8 @@ export const contentAPI = {
     if (query.tag) params.tag = query.tag;
     if (query.q) params.q = query.q;
     if (query.favorite) params.favorite = "true";
+    if (query.readLater) params.readLater = "true";
+    if (query.collection) params.collection = query.collection;
     if (query.page) params.page = String(query.page);
     if (query.limit) params.limit = String(query.limit);
     return api.get("/content", { params });
@@ -83,6 +87,7 @@ export const contentAPI = {
   update: (id: string, data: Partial<ContentPayload>) => api.put(`/content/${id}`, data),
   toggleFavorite: (id: string, isFavorite?: boolean) =>
     api.post(`/content/${id}/favorite`, isFavorite !== undefined ? { isFavorite } : {}),
+  toggleReadLater: (id: string, readLater: boolean) => api.put(`/content/${id}`, { readLater }),
   delete: (id: string) => api.delete(`/content/${id}`),
   bulkDelete: (ids: string[]) => api.post("/content/bulk/delete", { ids }),
   bulkFavorite: (ids: string[], isFavorite: boolean) => api.post("/content/bulk/favorite", { ids, isFavorite }),
@@ -126,12 +131,33 @@ export const tagAPI = {
 export const userAPI = {
   getProfile: () => api.get("/user/profile"),
   updateProfile: (data: { displayName?: string; avatar?: string }) => api.put("/user/profile", data),
+  updateDigest: (emailDigest: boolean) => api.put("/user/digest", { emailDigest }),
   changePassword: (currentPassword: string, newPassword: string) => api.put("/user/password", { currentPassword, newPassword }),
   deleteAccount: () => api.delete("/user/account"),
 };
 
 export const onboardingAPI = {
   loadSample: () => api.post<{ message: string; added: number }>("/onboarding/sample"),
+};
+
+export const importAPI = {
+  pocket: (content: string) =>
+    api.post<{ message: string; added: number; skipped: number }>("/import/pocket", { content }),
+};
+
+export const remindersAPI = {
+  list: () => api.get<{ reminders: import("../types").Reminder[] }>("/reminders"),
+  create: (data: { text: string; dueAt: string }) => api.post("/reminders", data),
+  cancel: (id: string) => api.delete(`/reminders/${id}`),
+};
+
+export const collectionsAPI = {
+  list: () => api.get<{ collections: import("../types").Collection[] }>("/collections"),
+  create: (name: string) => api.post<{ message: string; collection: import("../types").Collection }>("/collections", { name }),
+  addItems: (id: string, ids: string[]) => api.post<{ message: string; collection: import("../types").Collection }>(`/collections/${id}/items`, { ids }),
+  removeItems: (id: string, ids: string[]) =>
+    api.delete<{ message: string; collection: import("../types").Collection }>(`/collections/${id}/items`, { data: { ids } }),
+  delete: (id: string) => api.delete(`/collections/${id}`),
 };
 
 export const shareAPI = {

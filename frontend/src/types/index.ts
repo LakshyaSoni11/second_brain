@@ -13,6 +13,7 @@ export interface Content {
   tags: string[];
   summary?: string;
   isFavorite: boolean;
+  readLater?: boolean;
   image?: string;
   siteName?: string;
   createdAt: string;
@@ -27,6 +28,7 @@ export interface AuthUser {
   avatar?: string | null;
   provider?: string | null;
   isVerified?: boolean;
+  emailDigest?: boolean;
 }
 
 export interface ShareInfo {
@@ -57,6 +59,7 @@ export interface UserProfile {
   avatar?: string | null;
   provider?: string | null;
   isVerified?: boolean;
+  emailDigest?: boolean;
 }
 
 export interface Pagination {
@@ -64,6 +67,25 @@ export interface Pagination {
   limit: number;
   total: number;
   totalPages: number;
+}
+
+export interface Collection {
+  _id: string;
+  userId: string;
+  name: string;
+  parentId?: string | null;
+  itemIds: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Reminder {
+  _id: string;
+  contentId?: string | null;
+  text: string;
+  dueAt: string;
+  status: "pending" | "sent" | "cancelled";
+  createdAt: string;
 }
 
 export interface DashboardStats {

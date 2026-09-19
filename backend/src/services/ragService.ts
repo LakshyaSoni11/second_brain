@@ -11,6 +11,8 @@ const STOPWORDS = new Set([
     "make", "made", "new", "good", "great", "best", "well", "really", "much",
     "many", "would", "should", "could", "etc", "amp", "com", "www", "http", "https",
     "please", "tell", "give", "about", "know", "what's", "hmm", "lets", "let's",
+    "of", "in", "on", "at", "is", "do", "does", "did", "am", "be", "been", "it",
+    "to", "an", "as", "by", "im", "dont", "whats", "wat", "ur",
 ]);
 
 const QUERY_LIMIT = 400;
@@ -193,26 +195,31 @@ export const scoreBrainContent = (
         transcriptText: (doc.transcriptText || "").toLowerCase(),
     };
 
+    // Substring hits are cheap signals that generate false positives ("whats" inside
+    // "whatsaap"); only trust them when the token is long enough to be meaningful.
+    const sub = (text: string, token: string): boolean =>
+        token.length >= 4 && text.includes(token);
+
     let raw = 0;
     let found = 0;
     for (const token of tokens) {
         let best = 0;
         if (wordMatch(field.title, token)) best += 3;
-        else if (field.title.includes(token)) best += 2;
+        else if (sub(field.title, token)) best += 2;
 
         if (wordMatch(field.tags, token)) best += 2;
-        else if (field.tags.includes(token)) best += 1;
+        else if (sub(field.tags, token)) best += 1;
 
         if (wordMatch(field.summary, token)) best += 1.5;
-        else if (field.summary.includes(token)) best += 1;
+        else if (sub(field.summary, token)) best += 1;
 
         if (wordMatch(field.description, token)) best += 1.5;
-        else if (field.description.includes(token)) best += 1;
+        else if (sub(field.description, token)) best += 1;
 
         if (wordMatch(field.transcriptText, token)) best += 1.5;
-        else if (field.transcriptText.includes(token)) best += 1;
+        else if (sub(field.transcriptText, token)) best += 1;
 
-        if (field.link.includes(token)) best += 0.5;
+        if (sub(field.link, token)) best += 0.5;
 
         if (best > 0) {
             raw += best;
@@ -335,12 +342,33 @@ export const retrieveBrain = async (
             .limit(QUERY_LIMIT);
     }
 
+    // A keyword hit only counts if it is anchored by a strong signal: an exact
+    // word-boundary match in any indexed field, or a long substring in the two
+    // strongest fields ("mongo" -> "MongoDB"). Incidental substring-only hits from
+    // short tokens ("whats" inside "whatsaap") score a few points but must never
+    // qualify, otherwise vague queries surface unrelated results.
+    const strongField = (text: string | undefined, token: string): boolean =>
+        wordMatch((text || "").toLowerCase(), token);
+
+    const hasStrongSignal = (doc: IContent, tks: string[]): boolean =>
+        tks.some((t) => {
+            if (strongField(doc.title, t)) return true;
+            if (strongField((doc.tags || []).join(" "), t)) return true;
+            if (strongField(doc.summary, t)) return true;
+            if (strongField(doc.description, t)) return true;
+            if (strongField(doc.transcriptText, t)) return true;
+            if (t.length >= 5 && String(doc.title || "").toLowerCase().includes(t)) return true;
+            if (t.length >= 5 && (doc.tags || []).join(" ").toLowerCase().includes(t)) return true;
+            return false;
+        });
+
+    const MIN_RELEVANCE = 20;
     const ranked = docs
         .map((doc) => ({
             doc,
             score: scoreBrainContent(doc, tokens, now, intent.recencyBoost, intent.typeFilter),
         }))
-        .filter((r) => (tokens.length > 0 && !intent.typeFilter ? r.score > 0 : true))
+        .filter((r) => (tokens.length > 0 ? r.score >= MIN_RELEVANCE && hasStrongSignal(r.doc, tokens) : true))
         .sort((a, b) => b.score - a.score || b.doc.createdAt.getTime() - a.doc.createdAt.getTime())
         .slice(0, limit);
 

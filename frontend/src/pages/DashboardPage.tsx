@@ -15,6 +15,9 @@ import {
   ClipboardList,
   Plus,
   Sparkles,
+  Bookmark,
+  Bell,
+  FolderPlus,
 } from "lucide-react";
 import { Layout } from "../components/layout/Layout";
 import { CardGrid } from "../components/cards/CardGrid";
@@ -29,9 +32,10 @@ import { useAgentStore } from "../store/agentStore";
 import { useContentStore } from "../store/contentStore";
 import { useContent } from "../hooks/useContent";
 import { toast } from "../components/ui/Toast";
-import { contentAPI, shareAPI } from "../api/axios";
+import { Modal } from "../components/ui/Modal";
+import { contentAPI, shareAPI, importAPI, collectionsAPI, remindersAPI } from "../api/axios";
 import type { ContentPayload } from "../api/axios";
-import type { ContentFilter, DashboardStats, ShareInfo } from "../types";
+import type { Collection, ContentFilter, DashboardStats, Reminder, ShareInfo } from "../types";
 
 const PAGE_SIZE = 12;
 
@@ -47,7 +51,7 @@ export const DashboardPage: React.FC = () => {
   const { user, logout } = useAuthStore();
   const setAgentsOpen = useAgentStore((s) => s.setOpen);
   const updateItem = useContentStore((s) => s.updateItem);
-  const { content, loading, pagination, fetchAll, update, toggleFavorite, remove } = useContent();
+  const { content, loading, pagination, fetchAll, update, toggleFavorite, toggleReadLater, remove } = useContent();
 
   const [activeType, setActiveType] = useState<ContentFilter>("all");
   const [activeTag, setActiveTag] = useState<string | null>(null);
@@ -69,7 +73,16 @@ export const DashboardPage: React.FC = () => {
   const [bulkTagName, setBulkTagName] = useState("");
   const [exporting, setExporting] = useState<"json" | "csv" | "markdown" | null>(null);
   const [importing, setImporting] = useState(false);
-  const fileRef = React.useRef<HTMLInputElement>(null);
+  const [showImport, setShowImport] = useState(false);
+  const [importTab, setImportTab] = useState<"pocket" | "json">("pocket");
+
+  const [readLaterOnly, setReadLaterOnly] = useState(false);
+  const [collections, setCollections] = useState<Collection[]>([]);
+  const [activeCollection, setActiveCollection] = useState<string | null>(null);
+  const [showCollections, setShowCollections] = useState(false);
+  const [collectionName, setCollectionName] = useState("");
+  const [showReminders, setShowReminders] = useState(false);
+  const [reminders, setReminders] = useState<Reminder[]>([]);
 
   const loadContent = useCallback(
     (opts?: { page?: number; append?: boolean }) => {
@@ -78,12 +91,14 @@ export const DashboardPage: React.FC = () => {
         tag: activeTag ?? undefined,
         q: appliedQ,
         favorite: favOnly,
+        readLater: readLaterOnly,
+        collection: activeCollection ?? undefined,
         page: opts?.page ?? 1,
         limit: PAGE_SIZE,
         append: opts?.append,
       });
     },
-    [activeType, activeTag, appliedQ, favOnly, fetchAll]
+    [activeType, activeTag, appliedQ, favOnly, readLaterOnly, activeCollection, fetchAll]
   );
 
   useEffect(() => {
@@ -102,6 +117,13 @@ export const DashboardPage: React.FC = () => {
     shareAPI
       .getStatus()
       .then(({ data }) => setShareData(data))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    collectionsAPI
+      .list()
+      .then(({ data }) => setCollections(data.collections))
       .catch(() => {});
   }, []);
 
@@ -225,6 +247,65 @@ export const DashboardPage: React.FC = () => {
     });
   };
 
+  const handleToggleReadLater = useCallback(
+    async (id: string, currentValue: boolean) => {
+      try {
+        await toggleReadLater(id, currentValue);
+      } catch {
+        toast("Failed to update item");
+      }
+    },
+    [toggleReadLater]
+  );
+
+  const handleCreateCollection = async () => {
+    const name = collectionName.trim();
+    if (!name) return;
+    try {
+      const { data } = await collectionsAPI.create(name);
+      setCollections((prev) => [...prev, data.collection]);
+      setCollectionName("");
+      toast("Collection created");
+    } catch {
+      toast("Failed to create collection");
+    }
+  };
+
+  const handleMoveToCollection = async (collectionId: string) => {
+    if (selected.size === 0) return;
+    setBulkBusy(true);
+    try {
+      const { data } = await collectionsAPI.addItems(collectionId, Array.from(selected));
+      toast(data.message || "Moved to collection");
+      setSelected(new Set());
+      setShowCollections(false);
+      if (activeCollection === collectionId) loadContent();
+    } catch {
+      toast("Failed to move to collection");
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const loadReminders = useCallback(async () => {
+    try {
+      const { data } = await remindersAPI.list();
+      setReminders(data.reminders);
+    } catch {
+      /* non-fatal */
+    }
+  }, []);
+
+  const handleCancelReminder = async (id: string) => {
+    try {
+      await remindersAPI.cancel(id);
+      setReminders((prev) => prev.filter((r) => r._id !== id));
+      toast("Reminder cancelled");
+    } catch {
+      toast("Failed to cancel reminder");
+    }
+  };
+
   const handleExport = async (format: "json" | "csv" | "markdown") => {
     setExporting(format);
     try {
@@ -255,7 +336,9 @@ export const DashboardPage: React.FC = () => {
       const data = JSON.parse(text);
       parsed = Array.isArray(data) ? data : (data as { items?: unknown }).items;
       if (!Array.isArray(parsed)) throw new Error("bad format");
-      await contentAPI.importData(parsed as ContentPayload[]);
+      const { data: res } = await contentAPI.importData(parsed as ContentPayload[]);
+      toast(res?.message || "Imported");
+      setShowImport(false);
       setPage(1);
       loadContent();
     } catch {
@@ -265,13 +348,35 @@ export const DashboardPage: React.FC = () => {
     }
   };
 
-  const isFiltered = useMemo(() => appliedQ !== "" || favOnly || activeTag !== null, [appliedQ, favOnly, activeTag]);
+  const handlePocketImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setImporting(true);
+    try {
+      const content = await file.text();
+      const { data } = await importAPI.pocket(content);
+      toast(data.message || `Imported ${data.added} item(s)`);
+      setShowImport(false);
+      setPage(1);
+      loadContent();
+    } catch {
+      toast("Import failed");
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const isFiltered = useMemo(() => appliedQ !== "" || favOnly || readLaterOnly || activeTag !== null || activeCollection !== null, [appliedQ, favOnly, readLaterOnly, activeTag, activeCollection]);
   const emptyDashboard = !loading && content.length === 0 && !isFiltered;
-  const title = activeTag
-    ? `#${activeTag}`
-    : activeType === "all"
-      ? "All Content"
-      : `${activeType}s`;
+  const collectionTitle = activeCollection ? collections.find((c) => c._id === activeCollection)?.name : null;
+  const title = collectionTitle
+    ? collectionTitle
+    : activeTag
+      ? `#${activeTag}`
+      : activeType === "all"
+        ? "All Content"
+        : `${activeType}s`;
 
   return (
     <Layout
@@ -281,6 +386,9 @@ export const DashboardPage: React.FC = () => {
       onSettings={() => navigate("/settings")}
       onProfile={() => navigate("/settings")}
       onGraph={() => navigate("/graph")}
+      collections={collections}
+      activeCollection={activeCollection}
+      onSelectCollection={setActiveCollection}
       username={user?.username}
       avatar={user?.avatar}
       shareData={shareData}
@@ -346,6 +454,17 @@ export const DashboardPage: React.FC = () => {
             Favorites only
           </button>
           <button
+            onClick={() => setReadLaterOnly((r) => !r)}
+            className={`flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-medium transition-all border ${
+              readLaterOnly
+                ? "bg-accent/10 border-accent/30 text-accent"
+                : "bg-surface border-border text-text-muted hover:bg-surface-hover"
+            }`}
+          >
+            <Bookmark size={16} fill={readLaterOnly ? "currentColor" : "none"} />
+            Read later
+          </button>
+          <button
             onClick={() => setBulkMode((b) => !b)}
             className={`flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-medium transition-all border ${
               bulkMode
@@ -361,6 +480,21 @@ export const DashboardPage: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2">
           <button onClick={() => setShowTags(true)} className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs bg-surface border border-border text-text-muted hover:bg-surface-hover transition-all">
             <Tags size={13} /> Manage tags
+          </button>
+          <button
+            onClick={() => {
+              void loadReminders();
+              setShowReminders(true);
+            }}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs bg-surface border border-border text-text-muted hover:bg-surface-hover transition-all"
+          >
+            <Bell size={13} /> Reminders
+          </button>
+          <button
+            onClick={() => setShowCollections(true)}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs bg-surface border border-border text-text-muted hover:bg-surface-hover transition-all"
+          >
+            <FolderPlus size={13} /> Collections
           </button>
           <div className="relative inline-flex">
             <button
@@ -391,15 +525,14 @@ export const DashboardPage: React.FC = () => {
             </div>
           </div>
           <button
-            onClick={() => fileRef.current?.click()}
+            onClick={() => setShowImport(true)}
             disabled={importing}
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs bg-surface border border-border text-text-muted hover:bg-surface-hover transition-all disabled:opacity-40"
-            title="Import items from a JSON export"
+            title="Import items from a Pocket HTML export or a JSON export"
           >
             {importing ? <Loader2 size={13} className="animate-spin" /> : <Upload size={13} />}
             Import
           </button>
-          <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={handleImport} />
         </div>
 
         {bulkMode && (
@@ -447,6 +580,13 @@ export const DashboardPage: React.FC = () => {
               className="px-2.5 py-1.5 rounded-lg text-xs bg-red-500/10 border border-red-500/30 text-red-500 hover:bg-red-500/20 transition-all disabled:opacity-40"
             >
               <Trash2 size={13} className="inline -mt-0.5" /> Delete
+            </button>
+            <button
+              onClick={() => setShowCollections(true)}
+              disabled={bulkBusy || selected.size === 0}
+              className="px-2.5 py-1.5 rounded-lg text-xs bg-surface border border-border text-text-muted hover:bg-surface-hover transition-all disabled:opacity-40"
+            >
+              <FolderPlus size={13} className="inline -mt-0.5" /> Move to collection
             </button>
           </div>
         )}
@@ -502,6 +642,7 @@ export const DashboardPage: React.FC = () => {
             onDelete={handleDelete}
             onSave={handleSave}
             onToggleFavorite={handleToggleFav}
+            onToggleReadLater={handleToggleReadLater}
             onSummarized={handleSummarized}
             selectable={bulkMode}
             selectedIds={selected}
@@ -522,6 +663,68 @@ export const DashboardPage: React.FC = () => {
       )}
 
       {showModal && <AddContentModal onClose={() => setShowModal(false)} />}
+      {showImport && (
+        <Modal open onClose={() => setShowImport(false)} title="Import into your Brain">
+          <div className="flex gap-2 mb-5">
+            <button
+              onClick={() => setImportTab("pocket")}
+              className={`flex-1 px-3 py-1.5 rounded-xl text-xs font-medium border transition-all ${
+                importTab === "pocket"
+                  ? "border-accent bg-accent/10 text-accent"
+                  : "border-border bg-surface text-text-muted hover:bg-surface-hover"
+              }`}
+            >
+              Pocket HTML
+            </button>
+            <button
+              onClick={() => setImportTab("json")}
+              className={`flex-1 px-3 py-1.5 rounded-xl text-xs font-medium border transition-all ${
+                importTab === "json"
+                  ? "border-accent bg-accent/10 text-accent"
+                  : "border-border bg-surface text-text-muted hover:bg-surface-hover"
+              }`}
+            >
+              JSON export
+            </button>
+          </div>
+          {importTab === "pocket" ? (
+            <div className="space-y-4">
+              <p className="text-sm text-text-muted">
+                Upload an HTML export from <strong>Pocket</strong> (Settings → Export). Each saved page becomes a
+                link in your Brain; duplicates are skipped automatically.
+              </p>
+              <label className="flex flex-col items-center gap-2 px-4 py-8 rounded-2xl border border-dashed border-border bg-surface cursor-pointer hover:bg-surface-hover transition-all">
+                <Upload size={20} className="text-text-faint" />
+                <span className="text-sm text-text-muted">{importing ? "Importing…" : "Choose HTML file"}</span>
+                <input
+                  type="file"
+                  accept=".html,.htm,text/html"
+                  disabled={importing}
+                  onChange={handlePocketImport}
+                  className="sr-only"
+                />
+              </label>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <p className="text-sm text-text-muted">
+                Upload a JSON file previously exported from your Brain (Export → JSON). Items are restored as-is.
+              </p>
+              <label className="flex flex-col items-center gap-2 px-4 py-8 rounded-2xl border border-dashed border-border bg-surface cursor-pointer hover:bg-surface-hover transition-all">
+                <Upload size={20} className="text-text-faint" />
+                <span className="text-sm text-text-muted">{importing ? "Importing…" : "Choose JSON file"}</span>
+                <input
+                  type="file"
+                  accept=".json,application/json"
+                  disabled={importing}
+                  onChange={handleImport}
+                  className="sr-only"
+                />
+              </label>
+            </div>
+          )}
+        </Modal>
+      )}
       {showSample && (
         <SampleBrainModal
           onClose={() => setShowSample(false)}
@@ -534,6 +737,118 @@ export const DashboardPage: React.FC = () => {
         />
       )}
       {showTags && <TagsPanel open onClose={() => setShowTags(false)} onFilterTag={(tag) => setActiveTag(tag)} />}
+      {showCollections && (
+        <Modal open onClose={() => setShowCollections(false)} title="Collections">
+          <div className="space-y-4">
+            <div>
+              <label className="block text-xs font-medium text-text-muted mb-1.5">New collection</label>
+              <div className="flex gap-2">
+                <input
+                  value={collectionName}
+                  onChange={(e) => setCollectionName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") handleCreateCollection();
+                  }}
+                  placeholder="e.g. Design inspo"
+                  className="input-field flex-1 min-w-0"
+                />
+                <button
+                  onClick={handleCreateCollection}
+                  disabled={!collectionName.trim()}
+                  className="px-3 py-2 rounded-xl bg-accent text-accent-text text-sm font-semibold hover:bg-accent-hover transition-all disabled:opacity-40"
+                >
+                  Create
+                </button>
+              </div>
+            </div>
+
+            {selected.size > 0 && (
+              <div>
+                <p className="text-sm text-text font-medium mb-2">
+                  Move <span className="text-accent">{selected.size}</span> selected item(s) to:
+                </p>
+                {collections.length === 0 ? (
+                  <p className="text-xs text-text-muted">Create a collection above first.</p>
+                ) : (
+                  <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                    {collections.map((c) => (
+                      <button
+                        key={c._id}
+                        onClick={() => void handleMoveToCollection(c._id)}
+                        disabled={bulkBusy}
+                        className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-sm bg-surface border border-border text-text-muted hover:bg-surface-hover transition-all disabled:opacity-50"
+                      >
+                        <FolderPlus size={14} />
+                        <span className="truncate">{c.name}</span>
+                        <span className="ml-auto text-xs text-text-faint">{c.itemIds.length}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {selected.size === 0 && collections.length > 0 && (
+              <div>
+                <p className="text-sm text-text font-medium mb-2">Your collections</p>
+                <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                  {collections.map((c) => (
+                    <div
+                      key={c._id}
+                      className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm bg-surface border border-border text-text"
+                    >
+                      <FolderPlus size={14} className="text-text-muted" />
+                      <span className="truncate">{c.name}</span>
+                      <span className="ml-auto text-xs text-text-faint">{c.itemIds.length} item(s)</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </Modal>
+      )}
+      {showReminders && (
+        <Modal open onClose={() => setShowReminders(false)} title="Reminders">
+          {reminders.length === 0 ? (
+            <p className="text-sm text-text-muted">
+              No reminders yet. Ask <strong>Nuro</strong> — e.g.{" "}
+              <em>"remind me to read my React notes Saturday 9am"</em> — and it will schedule one for you.
+            </p>
+          ) : (
+            <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+              {reminders.map((r) => (
+                <div
+                  key={r._id}
+                  className="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-surface border border-border"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm text-text truncate">{r.text}</p>
+                    <p className="text-xs text-text-faint">
+                      {new Date(r.dueAt).toLocaleString("en-US", {
+                        weekday: "short",
+                        month: "short",
+                        day: "numeric",
+                        hour: "numeric",
+                        minute: "2-digit",
+                      })}
+                      {r.status === "sent" ? " · sent" : r.status === "cancelled" ? " · cancelled" : ""}
+                    </p>
+                  </div>
+                  {r.status === "pending" && (
+                    <button
+                      onClick={() => void handleCancelReminder(r._id)}
+                      className="px-2.5 py-1.5 rounded-lg text-xs bg-red-500/10 border border-red-500/30 text-red-500 hover:bg-red-500/20 transition-all"
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </Modal>
+      )}
       {showShare && (
         <ShareModal
           shareData={shareData}

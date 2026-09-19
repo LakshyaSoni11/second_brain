@@ -18,7 +18,8 @@
     "react-markdown": "^10.1.0",
     "react-router-dom": "^6.28.1",
     "three": "^0.186.0",
-    "zustand": "^5.0.3"
+    "zustand": "^5.0.3",
+    "ioredis": "^5.6.1"
   },
   "devDependencies": {
     "@types/react": "^18.3.18",
