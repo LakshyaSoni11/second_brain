@@ -15,7 +15,7 @@ const requireUserId = (req: AuthRequest): string => {
 export const getProfile = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         const userId = requireUserId(req);
-        const user = await User.findById(userId).select("username email displayName avatar provider isVerified emailDigest createdAt");
+        const user = await User.findById(userId).select("username email displayName avatar provider isVerified emailDigest createdAt googleRefreshToken");
         if (!user) throw new AppError(404, "User not found");
         res.json({
             user: {
@@ -27,6 +27,7 @@ export const getProfile = async (req: AuthRequest, res: Response): Promise<void>
                 provider: user.provider ?? "local",
                 isVerified: user.isVerified,
                 emailDigest: user.emailDigest ?? false,
+                calendarConnected: !!user.googleRefreshToken,
             },
         });
     } catch (error) {

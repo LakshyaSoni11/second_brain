@@ -40,7 +40,7 @@ export const Toaster: React.FC = () => {
           className={`px-4 py-2.5 rounded-xl text-sm font-medium shadow-lg border ${
             t.type === "error"
               ? "bg-red-500/90 border-red-400 text-white"
-              : "bg-green-500/90 border-green-400 text-white"
+              : "bg-emerald-500/90 border-emerald-400 text-white"
           }`}
         >
           {t.message}

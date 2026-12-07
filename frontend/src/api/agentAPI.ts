@@ -55,6 +55,12 @@ export const streamAgentChat = ({
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
+      let terminal = false;
+
+      const emit = (e: Parameters<typeof onEvent>[0]) => {
+        if (e.type === "done" || e.type === "error") terminal = true;
+        onEvent(e);
+      };
 
       const parse = (raw: string) => {
         const dataLine = raw
@@ -64,7 +70,7 @@ export const streamAgentChat = ({
           .trim();
         if (!dataLine) return;
         try {
-          onEvent(JSON.parse(dataLine) as AgentStreamEvent);
+          emit(JSON.parse(dataLine) as AgentStreamEvent);
         } catch {
           /* skip malformed frame */
         }
@@ -82,6 +88,9 @@ export const streamAgentChat = ({
         }
       }
       if (buffer.trim()) parse(buffer);
+      if (!terminal && !ctrl.signal.aborted) {
+        onEvent({ type: "error", message: "Connection lost — please try again." });
+      }
     } catch (err) {
       if (!ctrl.signal.aborted && err instanceof Error) {
         onEvent({ type: "error", message: err.message });

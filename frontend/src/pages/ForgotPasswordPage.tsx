@@ -33,14 +33,14 @@ export const ForgotPasswordPage: React.FC = () => {
             <div className="w-12 h-12 rounded-2xl bg-accent flex items-center justify-center">
               <Brain className="w-6 h-6 text-accent-text" />
             </div>
-            <h1 className="text-3xl font-bold gradient-text">Second Brain</h1>
+            <h1 className="text-2xl font-semibold tracking-tight text-text">Second Brain</h1>
           </div>
         </div>
 
-        <div className="bg-surface border border-border rounded-3xl p-6 sm:p-8">
+        <div className="bg-surface border border-border rounded-2xl p-6 sm:p-8">
           {sent ? (
             <div className="text-center py-4">
-              <MailCheck size={40} className="mx-auto mb-4 text-emerald-500" />
+              <MailCheck size={40} className="mx-auto mb-4 text-emerald-600 dark:text-emerald-400" />
               <h2 className="text-lg font-semibold text-text mb-2">Check your email</h2>
               <p className="text-sm text-text-muted">
                 If an account exists for <span className="text-text break-all">{email}</span>, we've sent a password
@@ -56,7 +56,7 @@ export const ForgotPasswordPage: React.FC = () => {
               <p className="text-sm text-text-muted mb-6">Enter your email and we'll send you a reset link.</p>
 
               {error && (
-                <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 text-sm break-words">
+                <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-sm break-words">
                   {error}
                 </div>
               )}

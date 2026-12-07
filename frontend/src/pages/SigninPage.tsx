@@ -42,16 +42,16 @@ export const SigninPage: React.FC = () => {
             <div className="w-12 h-12 rounded-2xl bg-accent flex items-center justify-center">
               <Brain className="w-6 h-6 text-accent-text" />
             </div>
-            <h1 className="text-3xl font-bold gradient-text">Second Brain</h1>
+            <h1 className="text-2xl font-semibold tracking-tight text-text">Second Brain</h1>
           </div>
           <p className="text-text-muted text-sm">Welcome back</p>
         </div>
 
-        <div className="bg-surface border border-border rounded-3xl p-6 sm:p-8">
+        <div className="bg-surface border border-border rounded-2xl p-6 sm:p-8">
           <h2 className="text-xl font-semibold text-text mb-6">Sign in to your brain</h2>
 
           {error && (
-            <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 text-sm break-words">
+            <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-sm break-words">
               {error}
             </div>
           )}

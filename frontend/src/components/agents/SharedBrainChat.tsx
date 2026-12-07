@@ -42,7 +42,7 @@ export const SharedBrainChat: React.FC<Props> = ({
     };
     return (
         <div className="border border-border rounded-2xl bg-surface p-4 my-4">
-            <p className="text-sm font-semibold text-text mb-2">Ask this brain — powered by Nuro</p>
+            <p className="text-sm font-semibold text-text mb-2">Ask this brain, powered by Nuro</p>
             <div className="space-y-2 max-h-56 overflow-auto mb-3">
                 {message.map((m, i) => (
                     <div key={i} className="space-y-1">

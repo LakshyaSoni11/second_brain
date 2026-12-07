@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { Brain, Globe, Lock, Eye, EyeOff, Loader2, Copy, Check } from "lucide-react";
+import { Brain, Globe, Lock, Eye, EyeOff, Loader2, Copy, Check, Sun, Moon, X } from "lucide-react";
 import { CardGrid } from "../components/cards/CardGrid";
 import { shareAPI } from "../api/axios";
 import type { Content } from "../types";
@@ -91,8 +91,10 @@ export const SharedBrainPage: React.FC = () => {
   if (error && !needsPassword) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center text-center p-6 bg-bg">
-        <div className="text-6xl mb-4">🔒</div>
-        <h2 className="text-xl font-semibold text-text mb-2">Brain Not Found</h2>
+        <span className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-surface border border-border text-text-muted">
+          <Lock size={26} />
+        </span>
+        <h2 className="text-xl font-semibold text-text mb-2">Brain not found</h2>
         <p className="text-text-muted text-sm max-w-sm">{error}</p>
         <button onClick={toggle} className="mt-4 text-xs text-text-faint hover:text-text">
           {theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
@@ -104,7 +106,7 @@ export const SharedBrainPage: React.FC = () => {
   if (needsPassword) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4 bg-bg">
-        <div className="w-full max-w-md bg-surface border border-border rounded-3xl p-6 sm:p-8 animate-fade-in">
+        <div className="w-full max-w-md bg-surface border border-border rounded-2xl p-6 sm:p-8 animate-fade-in">
           <div className="text-center mb-6">
             <div className="w-12 h-12 mx-auto rounded-2xl bg-accent flex items-center justify-center mb-4">
               <Lock className="w-5 h-5 text-accent-text" />
@@ -114,7 +116,7 @@ export const SharedBrainPage: React.FC = () => {
           </div>
 
           {error && (
-            <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 text-sm">
+            <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-sm">
               {error}
             </div>
           )}
@@ -170,7 +172,7 @@ export const SharedBrainPage: React.FC = () => {
               <Brain className="w-4 h-4 text-accent-text" />
             </div>
             <div className="min-w-0">
-              <span className="text-sm gradient-text font-semibold truncate block">
+              <span className="text-sm font-semibold text-text truncate block">
                 {data.username || "Shared"}&apos;s Brain
               </span>
               <div className="flex items-center gap-1 text-xs text-text-faint mt-0.5">
@@ -195,8 +197,8 @@ export const SharedBrainPage: React.FC = () => {
               )}
               <span>{copying ? "Copying..." : copyStatus?.type === "success" ? "Copied!" : "Copy to my brain"}</span>
             </button>
-            <button onClick={toggle} className="p-1.5 rounded-lg bg-surface border border-border text-text-faint hover:text-text transition-all" aria-label="Toggle theme">
-              {theme === "dark" ? "☀" : "☾"}
+            <button onClick={toggle} className="p-1.5 rounded-xl bg-surface border border-border text-text-faint hover:text-text transition-all" aria-label="Toggle theme">
+              {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
             </button>
             <span className="text-xs text-text-faint bg-surface border border-border px-3 py-1 rounded-full shrink-0">
               {data.content.length} items
@@ -210,12 +212,14 @@ export const SharedBrainPage: React.FC = () => {
           <div
             className={`mb-4 p-3 rounded-xl text-xs flex items-center justify-between transition-all ${
               copyStatus.type === "success"
-                ? "bg-emerald-500/10 border border-emerald-500/30 text-emerald-500"
-                : "bg-red-500/10 border border-red-500/30 text-red-500"
+                ? "bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
+                : "bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400"
             }`}
           >
             <span>{copyStatus.message}</span>
-            <button onClick={() => setCopyStatus(null)} className="ml-2 hover:opacity-75 font-semibold">✕</button>
+            <button onClick={() => setCopyStatus(null)} className="ml-2 hover:opacity-75" aria-label="Dismiss">
+              <X size={13} />
+            </button>
           </div>
         )}
 
@@ -223,7 +227,9 @@ export const SharedBrainPage: React.FC = () => {
 
         {data.content.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-64 text-center">
-            <div className="text-5xl mb-4">🧠</div>
+            <span className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-surface border border-border text-text-muted">
+              <Brain size={26} />
+            </span>
             <p className="text-text-muted font-medium">This brain is empty</p>
             <p className="text-text-faint text-sm mt-1">Nothing shared yet.</p>
           </div>

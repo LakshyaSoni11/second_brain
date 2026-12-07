@@ -29,6 +29,7 @@ export interface AuthUser {
   provider?: string | null;
   isVerified?: boolean;
   emailDigest?: boolean;
+  calendarConnected?: boolean;
 }
 
 export interface ShareInfo {
@@ -60,6 +61,7 @@ export interface UserProfile {
   provider?: string | null;
   isVerified?: boolean;
   emailDigest?: boolean;
+  calendarConnected?: boolean;
 }
 
 export interface Pagination {

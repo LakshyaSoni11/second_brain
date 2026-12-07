@@ -3,7 +3,7 @@ import ReactMarkdown from "react-markdown";
 
 export const MarkdownBlock: React.FC<{ content: string; compact?: boolean }> = ({ content, compact }) => {
   return (
-    <div className={`markdown-body text-sm leading-relaxed break-words ${compact ? "line-clamp-4" : ""}`}>
+    <div className={`markdown-body text-sm leading-relaxed break-words ${compact ? "line-clamp-3" : ""}`}>
       <ReactMarkdown
         components={{
           a: ({ href, children }) => (
@@ -41,7 +41,7 @@ const looksLikeMarkdown = (text: string): boolean =>
 export const MarkdownOrPlain: React.FC<{ text: string; compact?: boolean }> = ({ text, compact }) => {
   const isMd = looksLikeMarkdown(text);
   if (!isMd) {
-    return <p className={`text-sm text-text-muted leading-relaxed break-words whitespace-pre-wrap ${compact ? "line-clamp-4" : ""}`}>{text}</p>;
+    return <p className={`text-sm text-text-muted leading-relaxed break-words whitespace-pre-wrap ${compact ? "line-clamp-3" : ""}`}>{text}</p>;
   }
   return <MarkdownBlock content={text} compact={compact} />;
 };

@@ -6,6 +6,7 @@ import {
   X,
   MessageCircle,
   Tags,
+  Tag,
   Download,
   Upload,
   Trash2,
@@ -18,6 +19,12 @@ import {
   Bookmark,
   Bell,
   FolderPlus,
+  Brain,
+  Twitter,
+  Youtube,
+  FileText,
+  Link2,
+  LineChart,
 } from "lucide-react";
 import { Layout } from "../components/layout/Layout";
 import { CardGrid } from "../components/cards/CardGrid";
@@ -35,14 +42,68 @@ import { toast } from "../components/ui/Toast";
 import { Modal } from "../components/ui/Modal";
 import { contentAPI, shareAPI, importAPI, collectionsAPI, remindersAPI } from "../api/axios";
 import type { ContentPayload } from "../api/axios";
-import type { Collection, ContentFilter, DashboardStats, Reminder, ShareInfo } from "../types";
+import type { Collection, ContentFilter, ContentType, DashboardStats, Reminder, ShareInfo } from "../types";
 
 const PAGE_SIZE = 12;
 
-const StatChip: React.FC<{ label: string; value: number }> = ({ label, value }) => (
-  <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-surface border border-border text-sm">
-    <span className="capitalize text-text-muted">{label}</span>
-    <span className="font-semibold text-text">{value}</span>
+const TYPE_ORDER: { type: ContentType; label: string; icon: React.ReactNode }[] = [
+  { type: "tweet", label: "Tweets", icon: <Twitter size={11} /> },
+  { type: "video", label: "Videos", icon: <Youtube size={11} /> },
+  { type: "doc", label: "Docs", icon: <FileText size={11} /> },
+  { type: "link", label: "Links", icon: <Link2 size={11} /> },
+  { type: "note", label: "Notes", icon: <LineChart size={11} /> },
+  { type: "tag", label: "Tags", icon: <Tag size={11} /> },
+];
+
+const EmptyIcon: React.FC<{ icon: React.ReactNode }> = ({ icon }) => (
+  <span className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-accent/10 text-accent">
+    {icon}
+  </span>
+);
+
+const cell =
+  "bg-surface px-4 py-3 transition-colors";
+
+const TypeTally: React.FC<{
+  stats: DashboardStats;
+  activeType: ContentFilter;
+  favOnly: boolean;
+  onType: (t: ContentFilter) => void;
+  onFav: () => void;
+}> = ({ stats, activeType, favOnly, onType, onFav }) => (
+  <div className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-4 md:grid-cols-8">
+    <div className={cell} title="All content">
+      <span className="block text-[11px] uppercase tracking-wide text-text-faint">Collection</span>
+      <span className="mt-1 block font-mono text-xl font-semibold text-text">{stats.total}</span>
+    </div>
+    <button
+      onClick={onFav}
+      className={`${cell} ${favOnly ? "bg-accent/5" : "hover:bg-surface-hover"} text-left`}
+      title="Favorites"
+    >
+      <span className="flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-text-faint">
+        <Star size={11} className="text-accent" /> Favorites
+      </span>
+      <span className="mt-1 block font-mono text-xl font-semibold text-text">{stats.favorites}</span>
+    </button>
+    {TYPE_ORDER.map(({ type, label, icon }) => {
+      const count = stats.types[type];
+      if (!count) return null;
+      const active = activeType === type;
+      return (
+        <button
+          key={type}
+          onClick={() => onType(type)}
+          className={`${cell} ${active ? "bg-accent/5" : "hover:bg-surface-hover"} text-left`}
+          title={`Filter by ${label.toLowerCase()}`}
+        >
+          <span className={`flex items-center gap-1.5 text-[11px] uppercase tracking-wide ${active ? "text-accent" : "text-text-faint"}`}>
+            {icon} {label}
+          </span>
+          <span className="mt-1 block font-mono text-xl font-semibold text-text">{count}</span>
+        </button>
+      );
+    })}
   </div>
 );
 
@@ -432,13 +493,13 @@ export const DashboardPage: React.FC = () => {
               <button
                 type="button"
                 onClick={handleClearSearch}
-                className="absolute right-24 top-2.5 p-1 rounded-lg hover:bg-surface-hover text-text-faint"
+                className="absolute right-24 top-2.5 p-1 rounded-xl hover:bg-surface-hover text-text-faint"
                 aria-label="Clear search"
               >
                 <X size={14} />
               </button>
             )}
-            <button type="submit" className="absolute right-2 top-2 px-3 py-1.5 rounded-lg text-xs font-semibold bg-accent text-accent-text hover:bg-accent-hover transition-all">
+            <button type="submit" className="absolute right-2 top-2 px-3 py-1.5 rounded-xl text-xs font-semibold bg-accent text-accent-text hover:bg-accent-hover transition-all">
               Search
             </button>
           </form>
@@ -446,7 +507,7 @@ export const DashboardPage: React.FC = () => {
             onClick={() => setFavOnly((f) => !f)}
             className={`flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-medium transition-all border ${
               favOnly
-                ? "bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400"
+                ? "bg-accent/10 border-accent/30 text-accent"
                 : "bg-surface border-border text-text-muted hover:bg-surface-hover"
             }`}
           >
@@ -542,11 +603,11 @@ export const DashboardPage: React.FC = () => {
             </span>
             <button
               onClick={() => setSelected(new Set(content.map((c) => c._id)))}
-              className="px-2.5 py-1.5 rounded-lg text-xs bg-surface border border-border text-text-muted hover:bg-surface-hover transition-all"
+              className="px-2.5 py-1.5 rounded-xl text-xs bg-surface border border-border text-text-muted hover:bg-surface-hover transition-all"
             >
               Select all
             </button>
-            <button onClick={bulkClear} className="px-2.5 py-1.5 rounded-lg text-xs bg-surface border border-border text-text-muted hover:bg-surface-hover transition-all">
+            <button onClick={bulkClear} className="px-2.5 py-1.5 rounded-xl text-xs bg-surface border border-border text-text-muted hover:bg-surface-hover transition-all">
               Clear
             </button>
             <div className="flex gap-1.5">
@@ -562,29 +623,29 @@ export const DashboardPage: React.FC = () => {
               <button
                 onClick={handleBulkTag}
                 disabled={!bulkTagName.trim() || bulkBusy || selected.size === 0}
-                className="px-2.5 py-1.5 rounded-lg text-xs bg-accent/20 border border-accent/30 text-accent hover:bg-accent/30 transition-all disabled:opacity-40"
+                className="px-2.5 py-1.5 rounded-xl text-xs bg-accent/20 border border-accent/30 text-accent hover:bg-accent/30 transition-all disabled:opacity-40"
               >
-                {bulkBusy ? <Loader2 size={12} className="animate-spin" /> : <TagIcon />}
+                {bulkBusy ? <Loader2 size={12} className="animate-spin" /> : <Tag size={12} />}
               </button>
             </div>
             <button
               onClick={() => handleBulkFavorite(true)}
               disabled={bulkBusy || selected.size === 0}
-              className="px-2.5 py-1.5 rounded-lg text-xs bg-surface border border-border text-text-muted hover:bg-surface-hover transition-all disabled:opacity-40"
+              className="px-2.5 py-1.5 rounded-xl text-xs bg-surface border border-border text-text-muted hover:bg-surface-hover transition-all disabled:opacity-40"
             >
               <Star size={13} className="inline -mt-0.5" /> Favorite
             </button>
             <button
               onClick={() => handleBulkDelete()}
               disabled={bulkBusy || selected.size === 0}
-              className="px-2.5 py-1.5 rounded-lg text-xs bg-red-500/10 border border-red-500/30 text-red-500 hover:bg-red-500/20 transition-all disabled:opacity-40"
+              className="px-2.5 py-1.5 rounded-xl text-xs bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 hover:bg-red-500/20 transition-all disabled:opacity-40"
             >
               <Trash2 size={13} className="inline -mt-0.5" /> Delete
             </button>
             <button
               onClick={() => setShowCollections(true)}
               disabled={bulkBusy || selected.size === 0}
-              className="px-2.5 py-1.5 rounded-lg text-xs bg-surface border border-border text-text-muted hover:bg-surface-hover transition-all disabled:opacity-40"
+              className="px-2.5 py-1.5 rounded-xl text-xs bg-surface border border-border text-text-muted hover:bg-surface-hover transition-all disabled:opacity-40"
             >
               <FolderPlus size={13} className="inline -mt-0.5" /> Move to collection
             </button>
@@ -592,13 +653,13 @@ export const DashboardPage: React.FC = () => {
         )}
 
         {stats && (
-          <div className="flex flex-wrap gap-2">
-            <StatChip label="Total" value={stats.total} />
-            <StatChip label="Favorites" value={stats.favorites} />
-            {Object.entries(stats.types).map(([type, count]) => (
-              <StatChip key={type} label={type} value={count} />
-            ))}
-          </div>
+          <TypeTally
+            stats={stats}
+            activeType={activeType}
+            favOnly={favOnly}
+            onType={setActiveType}
+            onFav={() => setFavOnly((f) => !f)}
+          />
         )}
       </div>
 
@@ -606,10 +667,10 @@ export const DashboardPage: React.FC = () => {
         <DashboardSkeleton />
       ) : emptyDashboard ? (
         <div className="flex flex-col items-center justify-center h-64 sm:h-80 text-center">
-          <div className="text-5xl sm:text-6xl mb-4">🧠</div>
+          <EmptyIcon icon={<Brain size={26} />} />
           <p className="text-text-muted font-medium">Your brain is empty</p>
           <p className="text-text-faint text-sm mt-1 px-4">
-            Start capturing knowledge — save tweets, videos, docs, links and notes.
+            Start capturing knowledge: save tweets, videos, docs, links and notes.
           </p>
           <div className="flex flex-wrap justify-center gap-2 mt-5">
             <button onClick={openAdd} className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold bg-accent text-accent-text hover:bg-accent-hover transition-all">
@@ -628,7 +689,7 @@ export const DashboardPage: React.FC = () => {
         </div>
       ) : content.length === 0 ? (
         <div className="flex flex-col items-center justify-center h-64 sm:h-80 text-center">
-          <div className="text-5xl sm:text-6xl mb-4">🔍</div>
+          <EmptyIcon icon={<Search size={26} />} />
           <p className="text-text-muted font-medium">No matching items found</p>
           <p className="text-text-faint text-sm mt-1 px-4">Try adjusting your search or filters.</p>
           <button onClick={handleClearSearch} className="mt-4 px-4 py-2 rounded-xl text-sm bg-surface border border-border text-text-muted hover:bg-surface-hover transition-all">
@@ -732,7 +793,7 @@ export const DashboardPage: React.FC = () => {
             setShowSample(false);
             setPage(1);
             loadContent();
-            toast("Sample brain loaded — explore your new items");
+            toast("Sample brain loaded. Explore your new items");
           }}
         />
       )}
@@ -812,8 +873,8 @@ export const DashboardPage: React.FC = () => {
         <Modal open onClose={() => setShowReminders(false)} title="Reminders">
           {reminders.length === 0 ? (
             <p className="text-sm text-text-muted">
-              No reminders yet. Ask <strong>Nuro</strong> — e.g.{" "}
-              <em>"remind me to read my React notes Saturday 9am"</em> — and it will schedule one for you.
+              No reminders yet. Ask <strong>Nuro</strong>, e.g.{" "}
+              <em>"remind me to read my React notes Saturday 9am"</em>, and it will schedule one for you.
             </p>
           ) : (
             <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
@@ -838,7 +899,7 @@ export const DashboardPage: React.FC = () => {
                   {r.status === "pending" && (
                     <button
                       onClick={() => void handleCancelReminder(r._id)}
-                      className="px-2.5 py-1.5 rounded-lg text-xs bg-red-500/10 border border-red-500/30 text-red-500 hover:bg-red-500/20 transition-all"
+                      className="px-2.5 py-1.5 rounded-xl text-xs bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 hover:bg-red-500/20 transition-all"
                     >
                       Cancel
                     </button>
@@ -862,10 +923,3 @@ export const DashboardPage: React.FC = () => {
     </Layout>
   );
 };
-
-const TagIcon: React.FC = () => (
-  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M12 2H2v10l9.29 9.29a1 1 0 0 0 1.42 0l8.58-8.58a1 1 0 0 0 0-1.42L12 2Z" />
-    <circle cx="7" cy="7" r="1.5" />
-  </svg>
-);

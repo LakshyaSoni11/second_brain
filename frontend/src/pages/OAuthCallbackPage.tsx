@@ -35,9 +35,9 @@ export const OAuthCallbackPage: React.FC = () => {
           <div className="w-12 h-12 rounded-2xl bg-accent flex items-center justify-center">
             <Brain className="w-6 h-6 text-accent-text" />
           </div>
-          <h1 className="text-3xl font-bold gradient-text">Second Brain</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-text">Second Brain</h1>
         </div>
-        <div className="bg-surface border border-border rounded-3xl p-8">
+        <div className="bg-surface border border-border rounded-2xl p-8">
           {token ? (
             <>
               <Loader2 size={32} className="mx-auto mb-4 text-text animate-spin" />
@@ -45,7 +45,7 @@ export const OAuthCallbackPage: React.FC = () => {
             </>
           ) : (
             <>
-              <XCircle size={32} className="mx-auto mb-4 text-red-500" />
+              <XCircle size={32} className="mx-auto mb-4 text-red-600 dark:text-red-400" />
               <p className="text-text-muted">Sign in failed. Please try again.</p>
             </>
           )}

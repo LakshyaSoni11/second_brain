@@ -25,8 +25,7 @@ import "./config/passport";
 import { startReminderWorker } from "./jobs/reminderWorker";
 import { startDigestCron } from "./jobs/digestCron";
 import { connectRedis, disconnectRedis, getRedis } from "./config/redis";
-import RedisStore from "rate-limit-redis";
-import type { RedisReply } from "rate-limit-redis";
+import { ResilientStore } from "./config/rateLimitStore";
 dotenv.config();
 
 // Redis for shared rate-limiting state — falls back to in-memory when unavailable.
@@ -67,35 +66,21 @@ app.use(
 );
 morgan.token("reqid", (req: express.Request) => String(req.id || "-"));
 
-const createRateLimitStore = () => {
-    const redisClient = getRedis();
-    if (redisClient) {
-        return new RedisStore({
-            sendCommand: (...args: Parameters<typeof redisClient.call>) =>
-                redisClient.call(...args) as Promise<RedisReply>,
-            prefix: "rl:",
-        });
-    }
-    return undefined; // express-rate-limit defaults to its in-memory store when Redis is unavailable
-};
-
-const buildLimiter = (windowMs: number, limit: number, message: string) => {
-    const store = createRateLimitStore();
-    return rateLimit({
+const buildLimiter = (name: string, windowMs: number, limit: number, message: string) =>
+    rateLimit({
         windowMs,
         limit,
-        ...(store ? { store } : {}),
+        store: new ResilientStore(`rl:${name}:`),
         standardHeaders: "draft-7",
         legacyHeaders: false,
         message: { message },
     });
-};
 
 // Rate limiting — protect auth, content & AI endpoints from abuse
-const authLimiter = buildLimiter(15 * 60 * 1000, 100, "Too many requests, please try again later");
-const contentLimiter = buildLimiter(60 * 1000, 120, "Too many content requests, please slow down");
-const aiLimiter = buildLimiter(60 * 1000, 20, "Too many AI requests, please slow down");
-const shareLimiter = buildLimiter(60 * 1000, 30, "Too many share requests, please slow down");
+const authLimiter = buildLimiter("auth", 15 * 60 * 1000, 100, "Too many requests, please try again later");
+const contentLimiter = buildLimiter("content", 60 * 1000, 120, "Too many content requests, please slow down");
+const aiLimiter = buildLimiter("ai", 60 * 1000, 20, "Too many AI requests, please slow down");
+const shareLimiter = buildLimiter("share", 60 * 1000, 30, "Too many share requests, please slow down");
 
 // Routes (supports both /api/v1 and /api for frontend compatibility)
 app.use("/api/v1/auth", authLimiter, authRoutes);
@@ -135,19 +120,11 @@ app.use("/api/v1/collections", contentLimiter, collectionRoutes);
 app.use("/api/collections", contentLimiter, collectionRoutes);
 
 // Health check - reports DB connectivity for load balancers / uptime monitors
-const healthCheck = async (_: express.Request, res: express.Response) => {
+const healthCheck = (_: express.Request, res: express.Response) => {
     const dbState = mongoose.connection.readyState;
     const dbUp = dbState === 1;
     const redisClient = getRedis();
-    let redisUp = false;
-    if(redisClient){
-        try {
-            await redisClient.ping();
-            redisUp = true;
-        } catch (error) {
-            redisUp = false;
-        }
-    }
+    const redisUp = !!redisClient && redisClient.status === "ready";
     res.status(dbUp ? 200 : 503).json({
         status: dbUp ? "OK" : "DEGRADED",
         db: dbUp ? "connected" : `disconnected (state ${dbState})`,
@@ -167,7 +144,6 @@ app.use(errorHandler);
 const startServer = async () => {
     try {
         await connectDB();
-        await connectRedis();
         const server = app.listen(PORT, () => {
             console.log(`🚀 Server running on http://localhost:${PORT}`);
         });

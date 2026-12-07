@@ -9,6 +9,7 @@ export const ChatStream: React.FC<{ agent: AgentInfo }> = ({ agent }) => {
   const { messages, running, error, send, stop, greet } = useAgentChat(agent.id);
   const greetedRef = useRef(false);
   const listRef = useRef<HTMLDivElement>(null);
+  const stickRef = useRef(true);
 
   useEffect(() => {
     if (!greetedRef.current && messages.length === 0 && !running) {
@@ -18,12 +19,14 @@ export const ChatStream: React.FC<{ agent: AgentInfo }> = ({ agent }) => {
   }, [messages.length, running, greet]);
 
   useEffect(() => {
-    listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
+    const el = listRef.current;
+    if (el && stickRef.current) el.scrollTop = el.scrollHeight;
   }, [messages]);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (input.trim() && !running) {
+      stickRef.current = true;
       send(input);
       setInput("");
     }
@@ -39,9 +42,16 @@ export const ChatStream: React.FC<{ agent: AgentInfo }> = ({ agent }) => {
         )}
       </div>
 
-      <div ref={listRef} className="flex-1 overflow-y-auto space-y-3 pr-1">
+      <div
+        ref={listRef}
+        className="flex-1 overflow-y-auto space-y-3 pr-1"
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+        }}
+      >
         {messages.length === 0 && !running && (
-          <p className="text-sm text-text-faint text-center py-8">Opening chat…</p>
+          <p className="text-sm text-text-faint text-center py-8">Say hi to Nuro…</p>
         )}
         {messages.map((m, i) => (
           <div key={m.id} className={m.role === "user" ? "flex justify-end" : "flex justify-start"}>
@@ -79,7 +89,7 @@ export const ChatStream: React.FC<{ agent: AgentInfo }> = ({ agent }) => {
             </div>
           </div>
         ))}
-        {error && <p className="text-xs text-red-500 px-1">{error}</p>}
+        {error && <p className="text-xs text-red-600 dark:text-red-400 px-1">{error}</p>}
       </div>
 
       <form onSubmit={submit} className="flex items-end gap-2 mt-3">

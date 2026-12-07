@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
-import { Settings, User as UserIcon, ChevronLeft, Save, Shield, KeyRound, Loader2, Trash2, CheckCircle2, Mail } from "lucide-react";
+import { useNavigate, Link, useSearchParams } from "react-router-dom";
+import { Settings, User as UserIcon, ChevronLeft, Save, Shield, KeyRound, Loader2, Trash2, CheckCircle2, Mail, Calendar } from "lucide-react";
 import { Layout } from "../components/layout/Layout";
 import { useAuthStore } from "../store/authStore";
 import { userAPI } from "../api/axios";
@@ -45,6 +45,14 @@ export const SettingsPage: React.FC = () => {
   const [deleting, setDeleting] = useState(false);
   const [emailDigest, setEmailDigest] = useState<boolean>(user?.emailDigest ?? false);
   const [digestBusy, setDigestBusy] = useState(false);
+  const [calConnected, setCalConnected] = useState(user?.calendarConnected ?? false);
+  const [searchParams] = useSearchParams();
+
+  useEffect(() => {
+    const c = searchParams.get("calendar");
+    if (c === "connected") setMsg("Google Calendar connected.");
+    if (c === "error") setErr("Google Calendar connection failed. Please try again.");
+  }, [searchParams]);
 
   useEffect(() => {
     const fetch = async () => {
@@ -57,6 +65,7 @@ export const SettingsPage: React.FC = () => {
         email: p.email ?? "",
       });
       setEmailDigest(!!p.emailDigest);
+      setCalConnected(!!p.calendarConnected);
       setUser(p);
     };
     fetch().catch(() => {});
@@ -150,9 +159,9 @@ export const SettingsPage: React.FC = () => {
           <Settings size={22} className="text-text-muted" /> Settings
         </h2>
 
-        {err && <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 text-sm break-words">{err}</div>}
+        {err && <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-sm break-words">{err}</div>}
         {msg && <div className="mb-4 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-sm">{msg}</div>}
-        {pwErr && <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 text-sm break-words">{pwErr}</div>}
+        {pwErr && <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-sm break-words">{pwErr}</div>}
         {pwMsg && <div className="mb-4 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-sm">{pwMsg}</div>}
 
         <div className="space-y-5">
@@ -211,7 +220,7 @@ export const SettingsPage: React.FC = () => {
               {showCreds && (
                 <div className="px-3 py-3 rounded-xl bg-surface border border-border">
                   <p className="text-xs text-text-muted mb-2 flex items-center gap-1.5">
-                    <Shield size={12} /> {isOAuth ? "Signed in via OAuth — password change not available." : "Change your password"}
+                    <Shield size={12} /> {isOAuth ? "Signed in via OAuth: password change not available." : "Change your password"}
                   </p>
                   {!isOAuth && (
                     <form onSubmit={handleChangePassword} className="space-y-3">
@@ -266,11 +275,34 @@ export const SettingsPage: React.FC = () => {
             </button>
           </Card>
 
+          <Card title="Integrations" icon={<Calendar size={16} />}>
+            <p className="text-sm text-text-muted mb-3">
+              Reminders scheduled in chat are also added to your Google Calendar.
+            </p>
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <span className="flex items-center gap-2 text-sm">
+                <Calendar size={14} className="text-text-muted" /> Google Calendar
+                <StatusPill ok={calConnected} msg={calConnected ? "Connected" : "Not connected"} />
+              </span>
+              {!calConnected && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    window.location.href = `${import.meta.env.VITE_API_URL}/auth/google/calendar?token=${encodeURIComponent(localStorage.getItem("token") || "")}`;
+                  }}
+                  className="px-4 py-2 rounded-xl btn-primary text-sm"
+                >
+                  Connect
+                </button>
+              )}
+            </div>
+          </Card>
+
           <Card title="Danger zone" icon={<Trash2 size={16} />}>
             <p className="text-sm text-text-muted mb-3">
               Deleting your account removes all your saved content permanently. This cannot be undone.
             </p>
-            <button onClick={handleDelete} disabled={deleting} className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm border transition-all ${confirmDelete ? "bg-red-500 text-white border-red-500" : "border-red-500/30 text-red-500 hover:bg-red-500/10"}`}>
+            <button onClick={handleDelete} disabled={deleting} className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm border transition-all ${confirmDelete ? "bg-red-500 text-white border-red-500" : "border-red-500/30 text-red-600 dark:text-red-400 hover:bg-red-500/10"}`}>
               {deleting ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
               {confirmDelete ? "Click again to confirm" : "Delete my account"}
             </button>

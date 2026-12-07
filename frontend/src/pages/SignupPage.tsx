@@ -49,15 +49,15 @@ export const SignupPage: React.FC = () => {
             <div className="w-12 h-12 rounded-2xl bg-accent flex items-center justify-center">
               <Brain className="w-6 h-6 text-accent-text" />
             </div>
-            <h1 className="text-3xl font-bold gradient-text">Second Brain</h1>
+            <h1 className="text-2xl font-semibold tracking-tight text-text">Second Brain</h1>
           </div>
           <p className="text-text-muted text-sm">Your personal knowledge hub</p>
         </div>
 
-        <div className="bg-surface border border-border rounded-3xl p-6 sm:p-8">
+        <div className="bg-surface border border-border rounded-2xl p-6 sm:p-8">
           {needsVerification ? (
             <div className="text-center py-4">
-              <MailCheck size={40} className="mx-auto mb-4 text-emerald-500" />
+              <MailCheck size={40} className="mx-auto mb-4 text-emerald-600 dark:text-emerald-400" />
               <h2 className="text-lg font-semibold text-text mb-2">Almost there!</h2>
               <p className="text-sm text-text-muted">
                 We sent a verification link to <span className="text-text break-all">{needsVerification.email}</span>.
@@ -66,7 +66,7 @@ export const SignupPage: React.FC = () => {
               {needsVerification.devVerifyLink && (
                 <div className="mt-4 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30">
                   <p className="text-xs text-amber-600 dark:text-amber-400 mb-1.5">
-                    SMTP not configured — dev mode: open the link below to verify instantly:
+                    SMTP not configured (dev mode): open the link below to verify instantly:
                   </p>
                   <a href={needsVerification.devVerifyLink} className="text-amber-600 dark:text-amber-400 underline underline-offset-2 text-xs break-all">
                     {needsVerification.devVerifyLink}
@@ -82,7 +82,7 @@ export const SignupPage: React.FC = () => {
               <h2 className="text-xl font-semibold text-text mb-6">Create your account</h2>
 
               {error && (
-                <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 text-sm break-words">
+                <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-sm break-words">
                   {error}
                 </div>
               )}

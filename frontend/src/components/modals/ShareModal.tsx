@@ -51,7 +51,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({ shareData, onSaved, onCl
   return (
     <Modal open onClose={onClose} title="Share your brain">
       {error && (
-        <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 text-sm break-words">
+        <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-sm break-words">
           {error}
         </div>
       )}

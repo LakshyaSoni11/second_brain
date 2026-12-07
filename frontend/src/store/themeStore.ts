@@ -18,7 +18,7 @@ function applyTheme(theme: Theme) {
     root.classList.remove("dark");
     root.classList.add("light");
   }
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#0a0a0a" : "#ffffff");
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#0a0e0c" : "#f7f6f2");
 }
 
 export const useThemeStore = create<ThemeState>()(

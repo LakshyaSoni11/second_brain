@@ -56,6 +56,8 @@ const TYPE_COLORS: Record<string, string> = {
 const DEFAULT_NODE = "#94a3b8";
 const ACCENT_LIGHT = "#0a0a0a";
 const ACCENT_DARK = "#fafafa";
+const GOLD_DARK = "#e9b44c";
+const GOLD = "#8a6404";
 
 const resolveId = (endpoint: unknown): string => {
   if (isStringEndpoint(endpoint)) return endpoint;
@@ -124,7 +126,7 @@ export const GraphView = forwardRef<GraphViewHandle, GraphViewProps>(
           if (neighbors.has(node.id)) return TYPE_COLORS[node.type as string] ?? DEFAULT_NODE;
           return dimColor;
         }
-        if (node.favorite) return dark ? ACCENT_DARK : ACCENT_LIGHT;
+        if (node.favorite) return dark ? GOLD_DARK : GOLD;
         return TYPE_COLORS[node.type as string] ?? DEFAULT_NODE;
       },
       [hoveredId, neighbors, dark, dimColor]

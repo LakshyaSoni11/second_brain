@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#0a0a0a" />
+    <meta name="theme-color" content="#0a0e0c" />
     <meta name="description" content="Second Brain — your personal knowledge hub" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -18,9 +18,9 @@
         try {
           var stored = JSON.parse(localStorage.getItem("theme-storage") || "{}");
           var theme = (stored.state && stored.state.theme) || "dark";
-          document.documentElement.classList.add(theme);
+          document.documentElement.className = theme;
         } catch (e) {
-          document.documentElement.classList.add("dark");
+          document.documentElement.className = "dark";
         }
       })();
     </script>

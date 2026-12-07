@@ -2,7 +2,8 @@ import Content, { ContentType, hashLink, IContent } from "../models/Content";
 import { AgentToolDef, AgentToolResult } from "./types";
 import mongoose, { Types } from "mongoose";
 import z from "zod";
-import { autotagContent, summarizeContent } from "../services/aiService";
+import { autotagContent, ensurePdfText, summarizeContent } from "../services/aiService";
+import { createCalendarEvent } from "../services/calendarService";
 
 const CONTENT_TYPES = ["tweet", "video", "doc", "link", "tag", "note"] as const;
 
@@ -192,8 +193,9 @@ const summarizeItems = async (
         const c = await Content.findOne({ _id: idOf(args), userId: new Types.ObjectId(userId) });
         if (!c) return ofErr("Content not found!");
 
+        const refreshed = await ensurePdfText(c);
         let summary = c.summary;
-        if (!summary) {
+        if (!summary || refreshed) {
             summary = await summarizeContent(c);
             c.summary = summary;
             await c.save();
@@ -306,7 +308,7 @@ export const parseDueAt = (raw: string): Date | null => {
 export const scheduleReminderTool
     : AgentToolDef = {
         name: "schedule_reminder",
-        description: "Schedule a reminder for later. Pass the reminder text and the due date — either natural language like 'Saturday 9am' or an ISO string. Returns the created reminder.",
+        description: "Schedule a reminder for later. Pass the reminder text and the due date — either natural language like 'Saturday 9am' or an ISO string. Also adds an event to the user's Google Calendar when their calendar is connected. Returns the created reminder.",
         parameters: z.object({ text: z.string().min(1).max(1000), dueAt: z.string().optional() }),
         execute: async (userId: string, args: Record<string, unknown>): Promise<AgentToolResult> => {
             try {
@@ -321,7 +323,13 @@ export const scheduleReminderTool
                     return ofErr("I couldn't figure out when to remind you. Try 'Saturday 9am' or an ISO date like 2026-01-03T09:00:00.");
                 }
                 const r = await new (require("../models/Reminder").default)({ userId, text, dueAt }).save();
-                return ofOk({ _id: String(r._id), text, dueAt: r.dueAt.toISOString(), status: "pending" });
+                const calendar = await createCalendarEvent(userId, {
+                    title: text,
+                    description: "Scheduled from Second Brain chatbot",
+                    start: r.dueAt,
+                    end: new Date(r.dueAt.getTime() + 30 * 60_000),
+                });
+                return ofOk({ _id: String(r._id), text, dueAt: r.dueAt.toISOString(), status: "pending", calendar });
             } catch (error) {
             return ofErr(error instanceof Error ? error.message : "Failed to schedule Reminder");
         }
@@ -339,14 +347,4 @@ export const AGENT_TOOLS: Record<string, typeof brainSearchTool> = {
     save_item: saveItemTool,
     recent_items: recentItemsTool,
     schedule_reminder: scheduleReminderTool
-};
-
-export const runTool = async (
-    name: string,
-    userId: string,
-    args: Record<string, unknown>
-): Promise<AgentToolResult> => {
-    const t = AGENT_TOOLS[name];
-    if (!t) return ofErr(`Unknown tool: ${name}`);
-    return t.execute(userId, args);
 };

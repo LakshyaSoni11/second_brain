@@ -111,7 +111,7 @@ export const AddContentModal: React.FC<AddContentModalProps> = ({ onClose, item 
   return (
     <Modal open onClose={onClose} title={isEditing ? "Edit item" : "Add to your Brain"}>
       {error && (
-        <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 text-sm break-words">
+        <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-sm break-words">
           {error}
         </div>
       )}
@@ -164,7 +164,7 @@ export const AddContentModal: React.FC<AddContentModalProps> = ({ onClose, item 
           {type === "note" && showPreview ? (
             <div className="input-field min-h-[96px]"><MarkdownBlock content={description || "Nothing to preview yet"} /></div>
           ) : (
-            <textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder={type === "note" ? "Write in Markdown — **bold**, # heading, `code`, lists…" : "Add a short note..."} rows={3} className={`input-field resize-none ${type === "note" ? "font-mono text-xs" : ""}`} />
+            <textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder={type === "note" ? "Write in Markdown: **bold**, # heading, `code`, lists…" : "Add a short note..."} rows={3} className={`input-field resize-none ${type === "note" ? "font-mono text-xs" : ""}`} />
           )}
         </div>
 

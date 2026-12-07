@@ -37,7 +37,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const { theme, toggle } = useThemeStore();
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-bg/80 backdrop-blur-xl px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+    <header className="sticky top-0 z-30 border-b border-border bg-bg/85 backdrop-blur-xl px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
       <div className="flex items-center gap-3 min-w-0">
         <button
           onClick={onMenuClick}
@@ -50,7 +50,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <Brain className="w-4 h-4 text-accent-text" />
         </div>
         {onProfile ? (
-          <button onClick={onProfile} className="flex items-center gap-2 min-w-0 text-left">
+          <button onClick={onProfile} className="flex items-center gap-2 min-w-0 text-left rounded-xl">
             {avatar ? (
               <img src={avatar} alt="" className="w-8 h-8 rounded-full object-cover border border-border" />
             ) : (
@@ -58,13 +58,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <UserRound size={15} className="text-accent-text" />
               </span>
             )}
-            <span className="text-sm text-text-muted truncate hidden md:inline">{username ?? ""}</span>
+            <span className="text-sm font-medium text-text truncate hidden md:inline">{username ?? ""}</span>
           </button>
         ) : (
-          <span className="text-lg font-bold gradient-text hidden sm:inline">Second Brain</span>
-        )}
-        {username && onProfile && (
-          <span className="text-sm text-text-faint truncate hidden md:inline">· {username}</span>
+          <span className="text-[15px] font-semibold tracking-tight hidden sm:inline">Second Brain</span>
         )}
       </div>
 

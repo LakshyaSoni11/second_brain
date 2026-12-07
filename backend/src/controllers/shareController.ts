@@ -6,6 +6,7 @@ import { generateHash } from "../utils/generateHash";
 import Content from "../models/Content";
 import User from "../models/User";
 import { AppError } from "../middlewares/errorHandler";
+import { invalidateCache } from "../middlewares/cache";
 import z from "zod";
 
 const shareConfigSchema = z.object({
@@ -69,6 +70,9 @@ export const toggleShare = async (req: AuthRequest, res: Response): Promise<void
         }
 
         await sharedBrain.save();
+
+        // Toggle changes the response served by GET /share/status after auth — clear the cached copy
+        await invalidateCache(`status:${id}:*`);
 
         const identifier = sharedBrain.slug || sharedBrain.hash;
         res.json({

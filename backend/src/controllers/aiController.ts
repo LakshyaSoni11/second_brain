@@ -3,7 +3,7 @@ import z from "zod";
 import { AppError } from "../middlewares/errorHandler";
 import { AuthRequest } from "../middlewares/authMiddleware";
 import Content from "../models/Content";
-import { autotagContent, answerFromContext, summarizeContent } from "../services/aiService";
+import { autotagContent, answerFromContext, ensurePdfText, summarizeContent } from "../services/aiService";
 import { buildFallbackAnswer, retrieveBrain } from "../services/ragService";
 
 const aiRequestSchema = z.object({
@@ -27,7 +27,8 @@ export const summarize = async (req: AuthRequest, res: Response): Promise<void> 
         const content = await Content.findOne({ _id: parsed.data.contentId, userId });
         if (!content) throw new AppError(404, "Content not found");
 
-        if (content.summary) {
+        const refreshed = await ensurePdfText(content);
+        if (content.summary && !refreshed) {
             res.json({ summary: content.summary, cached: true, content });
             return;
         }

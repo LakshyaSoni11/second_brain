@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Sparkles, X, Loader2, Check } from "lucide-react";
+import { Sparkles, X, Loader2, Check, Link2, Youtube, FileText, LineChart, Tag, Twitter } from "lucide-react";
 import { Modal } from "../ui/Modal";
 import { onboardingAPI } from "../../api/axios";
 
@@ -9,12 +9,12 @@ interface SampleBrainModalProps {
 }
 
 const items = [
-  { type: "🔗", label: "Link — a reading-habit article" },
-  { type: "🎬", label: "Video — on saving vs. understanding" },
-  { type: "📄", label: "Doc — the Second Brain essay" },
-  { type: "📝", label: "Note — your first workflow idea" },
-  { type: "🏷️", label: "Tag — pkm, used across items" },
-  { type: "🐦", label: 'Tweet — "Momentum > motivation"' },
+  { icon: <Link2 size={13} />, label: "Link", desc: "a reading-habit article" },
+  { icon: <Youtube size={13} />, label: "Video", desc: "on saving vs. understanding" },
+  { icon: <FileText size={13} />, label: "Doc", desc: "the Second Brain essay" },
+  { icon: <LineChart size={13} />, label: "Note", desc: "your first workflow idea" },
+  { icon: <Tag size={13} />, label: "Tag", desc: "pkm, used across items" },
+  { icon: <Twitter size={13} />, label: "Tweet", desc: '"Momentum over motivation"' },
 ];
 
 export const SampleBrainModal: React.FC<SampleBrainModalProps> = ({ onClose, onLoaded }) => {
@@ -42,7 +42,7 @@ export const SampleBrainModal: React.FC<SampleBrainModalProps> = ({ onClose, onL
   return (
     <Modal open onClose={onClose} title="Start with a sample brain">
       {error && (
-        <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 text-sm break-words">
+        <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-sm break-words">
           {error}
         </div>
       )}
@@ -51,15 +51,18 @@ export const SampleBrainModal: React.FC<SampleBrainModalProps> = ({ onClose, onL
         <Sparkles size={18} className="text-text-muted mt-0.5 shrink-0" />
         <p className="text-sm text-text-muted">
           Your brain is empty. Load a sample brain with <span className="text-text font-medium">6 example items</span> so
-          you can explore the dashboard, the graph view, and Nuro — then replace them with your own.
+          you can explore the dashboard, the graph view, and Nuro, then replace them with your own.
         </p>
       </div>
 
       <ul className="space-y-1.5 mb-5">
         {items.map((item) => (
           <li key={item.label} className="flex items-center gap-2.5 text-sm text-text-muted">
-            <span className="w-5 text-center shrink-0">{item.type}</span>
-            <span className="truncate">{item.label}</span>
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-surface border border-border text-text-muted">
+              {item.icon}
+            </span>
+            <span className="font-medium text-text shrink-0">{item.label}</span>
+            <span className="truncate">{item.desc}</span>
           </li>
         ))}
       </ul>

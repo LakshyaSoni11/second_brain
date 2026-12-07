@@ -3,7 +3,7 @@ import Content, { IContent } from "../models/Content";
 import { groq } from "@ai-sdk/groq";
 import { AGENT_TOOLS } from "./tools";
 import { parseDueAt } from "./tools";
-import { generateText, streamText, tool, ToolSet } from "ai";
+import { generateText, streamText, stepCountIs, tool, ToolSet } from "ai";
 import { AGENTS } from "./registry";
 
 export const llmEnabled = (): boolean => {
@@ -13,16 +13,17 @@ export const llmEnabled = (): boolean => {
 export const llmModel = (): string =>
     process.env.GROQ_MODEL || "qwen/qwen3.8-27b";
 
+// ai@7: tool calls carry {toolName, input}, results carry {toolName, output} (or error)
 type StepShape = {
-    toolCalls?: Array<{toolName?:string; args?: unknown}>;
-    toolResults?: Array<{toolName?: string; args?: unknown; 
-    result?: unknown; isError?: boolean}>;
+    toolCalls?: Array<{toolName?:string; input?: unknown}>;
+    toolResults?: Array<{toolName?: string; output?: unknown;
+    error?: unknown}>;
 }
-//this aisdk v5+ result.steps is asynciterable/promise; in older versions its an array hence handling all the cases
-async function* collectSteps<T>(steps: T[] | AsyncIterable<T> | Promise<T[]> | undefined) : AsyncGenerator<T> {
+//this aisdk result.steps may be asynciterable/promise/array; in older versions its an array hence handling all the cases
+async function* collectSteps<T>(steps: unknown) : AsyncGenerator<T> {
     if(!steps) return ;
-    if(steps instanceof Promise){
-        steps = await steps;
+    if(typeof (steps as PromiseLike<T>).then === "function"){
+        steps = await (steps as PromiseLike<T>);
     }
     if(Array.isArray(steps)){//if its array
         for(const s of steps) yield s;//return one by one
@@ -39,16 +40,22 @@ const toToolCalls = (raw : StepShape[]) : AgentToolCall[] =>{
     //for setting steps and which tool to call for what queries hence creating array of object consisting of tool_name and args
     for(const step of raw){
         for(const tools of step.toolCalls ?? []){
-            calls.push({name: tools.toolName ?? "", args: (tools.args as Record<string, unknown>) ?? {}})
+            calls.push({name: tools.toolName ?? "", args: (tools.input as Record<string, unknown>) ?? {}})
         }
     }
 
-    //nowo for results
+    //now for results
     for(const step of raw){
         for(const results of step.toolResults ?? []){
             const name = results.toolName ?? "";
             const last = calls.filter((c) => c.name === name).at(-1);
-            if(last) last.result = results.result ?? {ok: results.isError === false, error: "tool failed"};
+            if(last){
+                if(results.error !== undefined){
+                    last.result = {ok: false, error: typeof results.error === "string" ? results.error : "tool failed"};
+                }else{
+                    last.result = results.output ?? {ok: false, error: "tool failed"};
+                }
+            }
         }
     }
     return calls;//array of calls 
@@ -156,18 +163,18 @@ export const llmChat = async (opts: {
     ) as ToolSet;
 
     const messages = [
-        {role: "system" as const, content: `${agent.buildSystemPrompt({userId, now: new Date()})}\n\nBRAINNOTES:\n${notes}`},
         ...history.map((m) => ({role: m.role, content: m.content})),
         {role: "user" as const, content: message },
     ];
 
     const result = streamText({
         model: model(),
-        system: undefined as never,//because its already embedded in the above messages secrtion
+        system: `${agent.buildSystemPrompt({userId, now: new Date()})}\n\nBRAINNOTES:\n${notes}`,
         messages,
         tools,
         temperature: agent.temperature,
         maxRetries: 1,
+        stopWhen: stepCountIs(5),
     });
 
     const text: string[] = [];
@@ -240,9 +247,10 @@ const fallbackChat = async(opts:{
     const toolCalls:AgentToolCall[] = [];
 
     // --- Intent: reserved auto-greeting (opened the chat) or casual chit-chat ---
-    const casual = query === "OPENAI_GREETING_TOKEN" || query === "__nuro_greet__" ||
+    const casual = query === "__nuro_greet__" ||
         /^(hey|hi|hello|yo|sup|howdy|hola|namaste|good\s*(morning|afternoon|evening|night)|hiya)\b/.test(query) ||
-        /^(how are you|whats up|what'?s up|thanks|thank you|thx|ty|good|nice|awesome)\b/.test(query);
+        /^(how are you|whats up|what'?s up|thanks|thank you|thx|ty|good|nice|awesome)\b/.test(query) ||
+        /^(help|what can you do|commands|who are you|what are you capable)/.test(query);
     if (casual) {
         const lines = buildNuroIntro();
         return await finishTurn(lines.join("\n"), toolCalls, emit, opts.aborted);
@@ -313,6 +321,31 @@ const fallbackChat = async(opts:{
                 "",
                 `Try something like: "remind me to ${text || "water the plants"} on Saturday 9am".`
             );
+        }
+        return await finishTurn(lines.join("\n"), toolCalls, emit, opts.aborted);
+    }
+
+    // --- Intent: save a link or note (the intro advertises this — fallback must honor it) ---
+    if (/^(save|add|store|bookmark)\b/.test(query) || (/\bsave\b/.test(query) && /https?:\/\//.test(message))) {
+        const link = message.match(/https?:\/\/\S+/)?.[0];
+        const title = message
+            .replace(/^(can you|could you|please|hey|hi)\s*/i, "")
+            .replace(/^\s*(save|add|store|bookmark)\s+(this|that|a|the)?\s*(link|url|article|page|site|note)?\s*[:,-]?\s*/i, "")
+            .replace(/https?:\/\/\S+/g, "")
+            .trim()
+            .slice(0, 200) || (link ? link.replace(/^https?:\/\/(www\.)?/, "").slice(0, 200) : "");
+        const lines: string[] = [];
+        if (!title || /^(save|add|store|bookmark)$/i.test(query.trim())) {
+            lines.push('Tell me what to save — e.g. "save this link: https://…" or "save note: buy milk".');
+            return await finishTurn(lines.join("\n"), toolCalls, emit, opts.aborted);
+        }
+        const res = await runToolRaw("save_item", userId, { type: link ? "link" : "note", title, link });
+        toolCalls.push({ name: "save_item", args: { type: link ? "link" : "note", title, link }, result: res });
+        if (res?.ok) {
+            lines.push(`Saved **${title}** to your brain.`);
+            if (link) lines.push("", `I'll pull in page details when you view it.`);
+        } else {
+            lines.push(res?.error ?? "I couldn't save that right now — try again.");
         }
         return await finishTurn(lines.join("\n"), toolCalls, emit, opts.aborted);
     }
@@ -444,6 +477,7 @@ const llmRun = async (opts: {
         tools,
         temperature: opts.agent.temperature,
         maxRetries: 1,
+        stopWhen: stepCountIs(5),
     });
 
     const toolCalls = toToolCalls(result.steps as unknown as StepShape[]);

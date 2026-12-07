@@ -11,10 +11,12 @@ import {
 import { bulkDelete, bulkFavorite, bulkTag } from "../controllers/contentBulkController";
 import { exportContent, importContent } from "../controllers/exportController";
 import { authenticate } from "../middlewares/authMiddleware";
+import { cacheMiddleware } from "../middlewares/cache";
 
 const router = Router();
 
 router.use(authenticate);
+router.use(cacheMiddleware({ ttlSeconds: 60, keyPrefix: "content" }));
 
 // NOTE: bulk & stats routes must be registered before /:id-style routes
 router.get("/graph", getGraph);

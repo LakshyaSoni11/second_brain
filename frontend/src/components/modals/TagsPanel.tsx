@@ -78,7 +78,7 @@ export const TagsPanel: React.FC<TagsPanelProps> = ({ open, onClose, onFilterTag
   return (
     <Modal open={open} onClose={onClose} title="Manage tags">
       {error && (
-        <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 text-sm break-words">{error}</div>
+        <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-sm break-words">{error}</div>
       )}
 
       <div className="flex items-center gap-2 mb-4">
@@ -171,7 +171,7 @@ export const TagsPanel: React.FC<TagsPanelProps> = ({ open, onClose, onFilterTag
                         if (e.key === "Enter") handleRename(tag.name, (e.target as HTMLInputElement).value);
                         if (e.key === "Escape") setRenaming(null);
                       }}
-                      className="flex-1 min-w-0 bg-surface border border-accent rounded-lg px-2 py-1 text-sm text-text focus:outline-none"
+                      className="flex-1 min-w-0 bg-surface border border-accent rounded-xl px-2 py-1 text-sm text-text focus:outline-none"
                     />
                     <button type="button" onClick={() => setRenaming(null)} className="text-text-muted hover:text-text">
                       <X size={14} />
@@ -197,7 +197,7 @@ export const TagsPanel: React.FC<TagsPanelProps> = ({ open, onClose, onFilterTag
                     <button
                       type="button"
                       onClick={() => setRenaming({ tag: tag.name, name: tag.name })}
-                      className="p-1.5 rounded-lg hover:bg-surface-hover text-text-muted hover:text-text transition-all"
+                      className="p-1.5 rounded-xl hover:bg-surface-hover text-text-muted hover:text-text transition-all"
                       aria-label={`Rename ${tag.name}`}
                     >
                       <Pencil size={13} />
@@ -205,7 +205,7 @@ export const TagsPanel: React.FC<TagsPanelProps> = ({ open, onClose, onFilterTag
                     <button
                       type="button"
                       onClick={() => handleDelete(tag.name)}
-                      className="p-1.5 rounded-lg hover:bg-red-500/10 text-text-muted hover:text-red-500 transition-all"
+                      className="p-1.5 rounded-xl hover:bg-red-500/10 text-text-muted hover:text-red-500 transition-all"
                       aria-label={`Delete ${tag.name}`}
                     >
                       <Trash2 size={13} />

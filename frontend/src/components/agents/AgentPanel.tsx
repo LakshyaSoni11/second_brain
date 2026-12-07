@@ -7,7 +7,7 @@ import { ChatStream } from "./ChatStream";
 const NURO_AGENT: AgentInfo = {
   id: "nuro",
   name: "Nuro",
-  description: "Chat with your brain — ask questions, get digests, research topics, organize tags.",
+  description: "Chat with your brain: ask questions, get digests, research topics, organize tags.",
   icon: "bot",
   mode: "chat",
   tools: ["brain_search", "brain_get", "brain_stats", "summarize_item", "save_item", "recent_items", "top_tags"],

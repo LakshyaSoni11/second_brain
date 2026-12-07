@@ -14,6 +14,9 @@ export interface IUser extends Document{
     verifyTokenExpires?: Date,
     resetToken?: string,
     resetTokenExpires?: Date,
+    googleAccessToken?: string,
+    googleRefreshToken?: string,
+    googleTokenExpires?: Date,
     comparePassword(candidatePassword: string): Promise<boolean>
 }
 
@@ -32,6 +35,9 @@ const UserSchema = new Schema<IUser>(
         verifyTokenExpires:{type:Date},
         resetToken:{type:String},
         resetTokenExpires:{type:Date},
+        googleAccessToken:{type:String},
+        googleRefreshToken:{type:String},
+        googleTokenExpires:{type:Date},
     },
     {timestamps: true}
 );

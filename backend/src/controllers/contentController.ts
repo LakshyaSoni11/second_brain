@@ -4,7 +4,7 @@ import { AppError } from "../middlewares/errorHandler";
 import { AuthRequest } from "../middlewares/authMiddleware";
 import Content, { hashLink } from "../models/Content";
 import Collection from "../models/Collection";
-import { fetchPageMetadata } from "../services/metadataService";
+import { fetchPageMetadata, fetchPdfText } from "../services/metadataService";
 import { Types } from "mongoose";
 import { getYoutubeTranscript } from "../services/transcriptService";
 import { invalidateCache } from "../middlewares/cache";
@@ -275,6 +275,20 @@ export const addContent = async (req: AuthRequest, res: Response): Promise<void>
                     }
                 } catch {
                     /* non-fatal */
+                }
+            });
+        }
+
+        if (link && (data.type === "doc" || data.type === "link")) {
+            fetchPdfText(link).then(async (text) => {
+                if (!text) return;
+                try {
+                    await Content.updateOne(
+                        { _id: content._id },
+                        { $set: { transcriptText: text, transcriptFetched: true } }
+                    );
+                } catch {
+                    return;
                 }
             });
         }

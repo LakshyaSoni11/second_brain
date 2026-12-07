@@ -9,8 +9,8 @@ const router = Router();
 // Protected endpoint to enable/disable sharing
 router.post("/share", authenticate, toggleShare);
 
-// Protected endpoint to get share status
-router.get("/share/status", authenticate, getShareStatus);
+// Protected endpoint to get share status (cached 60s)
+router.get("/share/status", authenticate, cacheMiddleware({ ttlSeconds: 60, keyPrefix: "status" }), getShareStatus);
 
 // Public endpoint to view a shared brain by hash
 router.get("/:hash",cacheMiddleware({ttlSeconds:60, keyPrefix: "brain"}), getSharedBrain);

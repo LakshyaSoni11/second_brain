@@ -47,11 +47,11 @@ export const VerifyEmailPage: React.FC = () => {
             <div className="w-12 h-12 rounded-2xl bg-accent flex items-center justify-center">
               <Brain className="w-6 h-6 text-accent-text" />
             </div>
-            <h1 className="text-3xl font-bold gradient-text">Second Brain</h1>
+            <h1 className="text-2xl font-semibold tracking-tight text-text">Second Brain</h1>
           </div>
         </div>
 
-        <div className="bg-surface border border-border rounded-3xl p-6 sm:p-8 text-center">
+        <div className="bg-surface border border-border rounded-2xl p-6 sm:p-8 text-center">
           {status === "loading" && (
             <div className="py-6">
               <Loader2 size={36} className="mx-auto mb-4 text-text animate-spin" />
@@ -62,7 +62,7 @@ export const VerifyEmailPage: React.FC = () => {
 
           {status === "success" && (
             <div className="py-6">
-              <CheckCircle2 size={40} className="mx-auto mb-4 text-emerald-500" />
+              <CheckCircle2 size={40} className="mx-auto mb-4 text-emerald-600 dark:text-emerald-400" />
               <h2 className="text-lg font-semibold text-text mb-1">Email verified!</h2>
               <p className="text-sm text-text-muted">Taking you to your brain…</p>
             </div>
@@ -70,7 +70,7 @@ export const VerifyEmailPage: React.FC = () => {
 
           {status === "error" && (
             <div className="py-6">
-              <XCircle size={40} className="mx-auto mb-4 text-red-500" />
+              <XCircle size={40} className="mx-auto mb-4 text-red-600 dark:text-red-400" />
               <h2 className="text-lg font-semibold text-text mb-2">Verification failed</h2>
               <p className="text-sm text-text-muted mb-5 break-words">{error || "The link may be invalid or expired."}</p>
               <Link to="/" className="inline-block btn-primary px-6 py-2.5">
@@ -84,7 +84,7 @@ export const VerifyEmailPage: React.FC = () => {
               <MailQuestion size={40} className="mx-auto mb-4 text-text-muted" />
               <h2 className="text-lg font-semibold text-text mb-2">Check your inbox</h2>
               <p className="text-sm text-text-muted mb-5">
-                We sent you a verification link when you signed up. Open it in your browser to activate your account — or
+                We sent you a verification link when you signed up. Open it in your browser to activate your account, or
                 use the <span className="text-text">resend link sent in dev mode</span> if set up.
               </p>
               <Link to="/signin" className="inline-block btn-primary px-6 py-2.5">

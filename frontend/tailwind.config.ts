@@ -1,29 +1,41 @@
 import type { Config } from "tailwindcss";
 
+const channel = (name: string) => `rgb(var(--${name}-rgb) / <alpha-value>)`;
+
 export default {
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   darkMode: "class",
   theme: {
     extend: {
       colors: {
-        bg: "var(--bg)",
-        surface: "var(--surface)",
-        "surface-hover": "var(--surface-hover)",
-        border: "var(--border)",
-        "border-strong": "var(--border-strong)",
-        text: "var(--text)",
-        "text-muted": "var(--text-muted)",
-        "text-faint": "var(--text-faint)",
-        accent: "var(--accent)",
-        "accent-hover": "var(--accent-hover)",
-        "accent-text": "var(--accent-text)",
+        bg: channel("bg"),
+        surface: channel("surface"),
+        "surface-hover": channel("surface-hover"),
+        border: channel("border"),
+        "border-strong": channel("border-strong"),
+        text: channel("text"),
+        "text-muted": channel("text-muted"),
+        "text-faint": channel("text-faint"),
+        accent: channel("accent"),
+        "accent-hover": channel("accent-hover"),
+        "accent-text": channel("accent-text"),
       },
       fontFamily: {
-        sans: ["Inter", "system-ui", "sans-serif"],
+        sans: ["Geist", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
+        mono: ["Geist Mono", "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
+      },
+      boxShadow: {
+        card: "var(--shadow-card)",
+        lift: "var(--shadow-lift)",
+        modal: "var(--shadow-modal)",
       },
       keyframes: {
         "fade-in": {
           from: { opacity: "0", transform: "translateY(8px)" },
+          to: { opacity: "1", transform: "translateY(0)" },
+        },
+        "fade-up": {
+          from: { opacity: "0", transform: "translateY(16px)" },
           to: { opacity: "1", transform: "translateY(0)" },
         },
         "slide-in": {
@@ -32,7 +44,8 @@ export default {
         },
       },
       animation: {
-        "fade-in": "fade-in 0.25s ease-out",
+        "fade-in": "fade-in 0.3s cubic-bezier(0.16, 1, 0.3, 1) both",
+        "fade-up": "fade-up 0.7s cubic-bezier(0.16, 1, 0.3, 1) both",
         "slide-in": "slide-in 0.25s ease-out",
       },
     },

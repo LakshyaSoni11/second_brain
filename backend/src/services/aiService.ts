@@ -1,17 +1,15 @@
 import { IContent } from "../models/Content";
 import { extractTextFromHtml, extractiveSummary, getKeywords, safeHost } from "../utils/text";
-import dns from "dns";
+import { fetchPdfText, isPrivateOrReserved } from "./metadataService";
 
-const PRIVATE_IP_RE = /^(localhost|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|0\.0\.0\.0|169\.254\.\d+\.\d+|::1|fc00:|fe80:)/i;
-
-const isPrivateOrReserved = async (hostname: string): Promise<boolean> => {
-    if (PRIVATE_IP_RE.test(hostname)) return true;
-    try {
-        const addrs = await dns.promises.resolve4(hostname);
-        return addrs.some((a) => PRIVATE_IP_RE.test(a));
-    } catch {
-        return false;
-    }
+export const ensurePdfText = async (content: IContent): Promise<boolean> => {
+    if (!content.link || content.transcriptFetched) return false;
+    const text = await fetchPdfText(content.link);
+    if (!text) return false;
+    content.transcriptText = text;
+    content.transcriptFetched = true;
+    await content.save();
+    return true;
 };
 
 const callOpenAI = async (prompt: string, maxTokens = 250): Promise<string | null> => {
@@ -39,12 +37,16 @@ const callOpenAI = async (prompt: string, maxTokens = 250): Promise<string | nul
                 temperature: 0.4,
             }),
         });
-        if (!res.ok) return null;
+        if (!res.ok) {
+            console.warn(`LLM call failed: ${res.status} ${baseUrl}`);
+            return null;
+        }
         const data = (await res.json()) as {
             choices?: { message?: { content?: string } }[];
         };
         return data.choices?.[0]?.message?.content?.trim() || null;
-    } catch {
+    } catch (error) {
+        console.warn("LLM call error:", error instanceof Error ? error.message : error);
         return null;
     }
 };
@@ -59,6 +61,9 @@ const fetchPageText = async (url: string): Promise<FetchResult> => {
     try {
         const parsedUrl = new URL(url);
         if (await isPrivateOrReserved(parsedUrl.hostname)) return empty;
+
+        const pdfText = await fetchPdfText(url);
+        if (pdfText) return { bodyText: pdfText, pageTitle: "" };
 
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 8000);

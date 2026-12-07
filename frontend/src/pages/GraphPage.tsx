@@ -234,7 +234,9 @@ export const GraphPage: React.FC = () => {
           </div>
         ) : allNodes.length === 0 ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-center px-4">
-            <div className="text-5xl mb-2">🌐</div>
+            <span className="mb-2 flex h-14 w-14 items-center justify-center rounded-2xl bg-accent/10 text-accent">
+              <Orbit size={26} />
+            </span>
             <p className="text-text-muted font-medium">Your brain is empty</p>
             <p className="text-text-faint text-sm">Add content, tag related items, and they will form a network here.</p>
             <button
@@ -264,7 +266,7 @@ export const GraphPage: React.FC = () => {
                 <div className="flex rounded-xl border border-border bg-bg/90 backdrop-blur-md p-1 text-xs font-medium overflow-hidden">
                   <button
                     onClick={() => setMode("2d")}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all ${
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-all ${
                       mode === "2d" ? "bg-accent text-accent-text" : "text-text-muted hover:text-text"
                     }`}
                   >
@@ -272,7 +274,7 @@ export const GraphPage: React.FC = () => {
                   </button>
                   <button
                     onClick={() => setMode("3d")}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all ${
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-all ${
                       mode === "3d" ? "bg-accent text-accent-text" : "text-text-muted hover:text-text"
                     }`}
                   >
@@ -284,7 +286,7 @@ export const GraphPage: React.FC = () => {
                   <button
                     onClick={() => setTypeFilter(new Set())}
                     disabled={typeFilter.size === 0}
-                    className={`px-2.5 py-1.5 rounded-lg transition-all disabled:opacity-40 ${
+                    className={`px-2.5 py-1.5 rounded-xl transition-all disabled:opacity-40 ${
                       typeFilter.size === 0
                         ? "bg-accent/10 border border-accent/20 text-accent"
                         : "text-text-muted hover:bg-surface-hover"
@@ -298,7 +300,7 @@ export const GraphPage: React.FC = () => {
                       <button
                         key={t}
                         onClick={() => toggleType(t)}
-                        className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border transition-all ${
+                        className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border transition-all ${
                           active ? "border-transparent" : "border-border opacity-50"
                         }`}
                         title={TYPE_LABELS[t]}
@@ -311,7 +313,7 @@ export const GraphPage: React.FC = () => {
                   })}
                   <button
                     onClick={() => setFavOnly((f) => !f)}
-                    className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg transition-all ${
+                    className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl transition-all ${
                       favOnly ? "text-accent" : "text-text-muted hover:text-text"
                     }`}
                     title="Favorites only"
@@ -426,7 +428,7 @@ export const GraphPage: React.FC = () => {
             <p className="text-sm font-semibold text-text leading-snug">{selectedNode.title}</p>
             <button
               onClick={() => setSelectedId(null)}
-              className="p-1.5 rounded-lg text-text-muted hover:bg-surface-hover hover:text-text transition-all shrink-0"
+              className="p-1.5 rounded-xl text-text-muted hover:bg-surface-hover hover:text-text transition-all shrink-0"
               aria-label="Close details"
             >
               <X size={15} />
@@ -436,14 +438,14 @@ export const GraphPage: React.FC = () => {
           <div className="flex-1 overflow-y-auto p-4 space-y-4">
             <div className="flex flex-wrap items-center gap-1.5">
               <span
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium capitalize"
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-medium capitalize"
                 style={{ background: `${graphTypeColors[selectedNode.type]}22`, color: "var(--text)" }}
               >
                 <span className="w-2 h-2 rounded-full" style={{ background: graphTypeColors[selectedNode.type] }} />
                 {TYPE_LABELS[selectedNode.type]}
               </span>
               {selectedNode.favorite && (
-                <span className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-bg border border-border text-text-muted">
+                <span className="flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-medium bg-bg border border-border text-text-muted">
                   <Star size={10} fill="currentColor" /> Favorite
                 </span>
               )}
@@ -500,7 +502,7 @@ export const GraphPage: React.FC = () => {
                   <button
                     key={n.id}
                     onClick={() => handlePickResult(n)}
-                    className="flex items-center gap-2 px-2 py-1.5 rounded-lg text-sm text-text-muted hover:bg-surface-hover hover:text-text transition-all text-left"
+                    className="flex items-center gap-2 px-2 py-1.5 rounded-xl text-sm text-text-muted hover:bg-surface-hover hover:text-text transition-all text-left"
                   >
                     <span className="w-2 h-2 rounded-full shrink-0" style={{ background: graphTypeColors[n.type] }} />
                     <span className="truncate">{n.title}</span>

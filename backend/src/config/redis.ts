@@ -1,81 +1,131 @@
 import Redis from "ioredis";
-import { number } from "zod";
-
 
 const REDIS_URL = process.env.REDIS_URL || "redis://localhost:6379";
+const RETRY_DELAY_MS = 30_000;
 
 let redis: Redis | null = null;
+let retryTimer: NodeJS.Timeout | null = null;
 
-export const getRedis = (): Redis | null=>redis;
+export const getRedis = (): Redis | null => redis;
 
-export const connectRedis = async(): Promise<Redis> =>{
-    try {
-        redis = new Redis(REDIS_URL, 
-            {maxRetriesPerRequest: 3,
-            retryStrategy(times: number){
-                if(times > 10) return null;//stop retrying
-                return Math.min(times * 200, 5000);//max 5s
-            },
-            lazyConnect: true,//lazy connect
-            enableReadyCheck: true,//check if redis is ready before connecting
-            connectTimeout: 5000,//timeout after 5s
-            }
-        );
-        await redis.connect();
-        console.log("Redis Connected ", REDIS_URL);
-
-        redis.on("error", (err)=>{
-            console.log("Redis Error ", err);
-        });
-        redis.on("reconnecting", (delay: number)=>{
-            console.log(`Redis reconnecting in ${delay}ms...`);
-        })
-        redis.on("ready", ()=>{
-            console.log("Redis ready to use...");
-        })
-        return redis;
-    } catch (error) {
-        console.log("Redis connect failed", error);
-        redis =null;
-        return null as unknown as Redis; //return a dummy so that app runs even without redis.
+// ioredis emits AggregateErrors with an empty top-level message; pull the first
+// underlying error so logs stay one short line instead of a full object dump.
+const shortError = (err: unknown): string => {
+    const agg = err as AggregateError;
+    if (Array.isArray(agg?.errors) && agg.errors.length > 0) {
+        return (agg.errors[0] as Error)?.message || "connection error";
     }
-}
+    return (err as Error)?.message || "connection error";
+};
 
+const scheduleRetry = (): void => {
+    if (retryTimer) return; // only ever one pending reconnect attempt
+    retryTimer = setTimeout(() => {
+        retryTimer = null;
+        void connectRedis();
+    }, RETRY_DELAY_MS);
+};
 
-export const disconnectRedis = async(): Promise<void> =>{
-    if(redis){
-        await redis.quit();
+export const connectRedis = async (): Promise<void> => {
+    if (redis && redis.status === "ready") return;
+    try {
+        const client = new Redis(REDIS_URL, {
+            maxRetriesPerRequest: 3,
+            // Give up on each attempt fast so failed attempts stay quiet and
+            // short; recovery is handled by the periodic retry below.
+            retryStrategy(times: number) {
+                if (times > 1) return null;
+                return 100;
+            },
+            lazyConnect: true,
+            enableReadyCheck: true,
+            connectTimeout: 5000,
+        });
+        redis = client;
+
+        // Attach handlers before connect() so connection failures are handled,
+        // not reported as unhandled error events.
+        client.on("error", (err) => {
+            if (redis === client) {
+                console.log("Redis:", shortError(err));
+            }
+        });
+        client.on("reconnecting", (delay: number) => {
+            if (redis === client) {
+                console.log(`Redis reconnecting in ${delay}ms...`);
+            }
+        });
+        client.on("ready", () => {
+            console.log("Redis ready.");
+        });
+        client.on("end", () => {
+            if (redis === client) {
+                console.log("Redis connection closed.");
+                redis = null;
+                scheduleRetry();
+            }
+        });
+
+        await client.connect();
+        console.log("Redis connected", REDIS_URL);
+    } catch (error) {
+        if (redis?.status === "ready") {
+            // A newer attempt succeeded while this one was failing; keep it.
+            return;
+        }
+        console.log("Redis connect failed:", shortError(error));
+        redis = null;
+        scheduleRetry();
+    }
+};
+
+export const disconnectRedis = async (): Promise<void> => {
+    if (retryTimer) {
+        clearTimeout(retryTimer);
+        retryTimer = null;
+    }
+    if (redis && redis.status !== "end") {
+        try {
+            await redis.quit();
+        } catch (error) {
+            console.log("Redis disconnect failed:", error);
+        }
         redis = null;
         console.log("Redis disconnected");
     }
 };
 
-export const cacheGet = async(key: string):Promise<string | null> =>{
-     if(!redis) return null;
-     try {
-        return await redis.get(key);
-     } catch (error) {
+const readyClient = (): Redis | null => (redis && redis.status === "ready" ? redis : null);
+
+export const cacheGet = async (key: string): Promise<string | null> => {
+    const client = readyClient();
+    if (!client) return null;
+    try {
+        return await client.get(key);
+    } catch (error) {
         console.log("Cache get failed", error);
         return null;
-     }
+    }
 };
 
-export const cacheSet = async(key: string, value: string, ttl: number):Promise<void> =>{
-    if(!redis) return;
+export const cacheSet = async (key: string, value: string, ttl: number): Promise<void> => {
+    const client = readyClient();
+    if (!client) return;
     try {
-        await redis.set(key, value, "EX", ttl);//EX for expiry in seconds
+        await client.set(key, value, "EX", ttl);
     } catch (error) {
         console.log("Cache set failed", error);
     }
 };
 
-export const cacheDel = async(pattern: string): Promise<void> =>{
-    if(!redis) return;
+export const cacheDel = async (pattern: string): Promise<void> => {
+    const client = readyClient();
+    if (!client) return;
     try {
-        const keys = await redis.keys(pattern);//pattern means key pattern eg:brainly:cache:*.
-        if(keys.length >0){
-            await redis.del(...keys);//spread operator to delete all keys
-            console.log(`Deleted ${keys.length} keys matching pattern: ${pattern}`)
+        const keys = await client.keys(pattern);
+        if (keys.length > 0) {
+            await client.del(...keys);
+            console.log(`Deleted ${keys.length} keys matching pattern: ${pattern}`);
         }
     } catch (error) {
         console.log("Cache del failed", error);
